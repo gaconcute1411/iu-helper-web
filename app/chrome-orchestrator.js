@@ -201,6 +201,7 @@ class ChromeOrchestrator extends EventEmitter {
   async _housekeeping(now, cfg) {
     // Đơn chờ thanh toán quá hạn → huỷ, xoá mật khẩu
     for (const o of this.store.listOrders('awaiting_payment')) {
+      if (o.paidAmount > 0) continue;   // đã nhận một phần tiền – để chủ máy xử lý, không tự huỷ
       if (now - o.createdAt >= cfg.payExpireMin * 60000) { this._save(o, { status: 'cancelled', finishedAt: now, errorReason: 'Quá hạn thanh toán – đơn tự huỷ.', logs: [...o.logs, 'Quá hạn thanh toán – tự huỷ, đã xoá mật khẩu.'] }); this.bb.info('pay', `${o.id} quá hạn thanh toán – tự huỷ`); this._change(); }
     }
     // Slot Chrome bị đóng/đứng bất ngờ → tự mở lại (tối đa 3 lần / 10 phút)
@@ -220,13 +221,67 @@ class ChromeOrchestrator extends EventEmitter {
     return this._live(async () => {
       const o = this.store.getOrder(id); if (!o) throw new Error('Không tìm thấy đơn.');
       if (['paid', 'free'].includes(o.payStatus)) throw new Error('Đơn đã ghi nhận thanh toán.');
-      const amt = amount == null || amount === '' ? o.price : Number(amount);
-      const patch = { payStatus: 'paid', paidAmount: amt, payMethod: method || 'Chuyển khoản', payNote: note, paidAt: Date.now(), logs: [...o.logs, `Đã nhận ${amt.toLocaleString('vi-VN')}đ (${method || 'chuyển khoản'}).`] };
+      const had = o.payStatus === 'unpaid' ? (o.paidAmount || 0) : 0;      // tiền đã về một phần qua webhook
+      const amt = amount == null || amount === '' ? Math.max(0, o.price - had) : Number(amount);
+      const patch = { payStatus: 'paid', paidAmount: had + amt, payMethod: method || 'Chuyển khoản', payNote: note, paidAt: Date.now(), logs: [...o.logs, `Đã nhận ${amt.toLocaleString('vi-VN')}đ (${method || 'chuyển khoản'}).`] };
       if (o.status === 'awaiting_payment') patch.status = 'queued';
       const next = this._save(o, patch);
       if (amt > 0) this.store.addLedger({ type: 'in', amount: amt, category: o.kind === 'survey' ? 'Khảo sát hộ' : 'Đăng ký học phần', note: `${o.id}${note ? ' · ' + note : ''}`, method: method || 'Chuyển khoản', ref: o.id });
       this.bb.info('pay', `${o.id} đã thu ${amt}đ`); this._change(); return next;
     });
+  }
+  // ---- tiền về tự động (webhook ngân hàng). Mỗi mã giao dịch xử lý đúng 1 lần.
+  receiveBankPayment(tx) {
+    return this._live(async () => {
+      if (this.store.hasBankTx(tx.txId)) return { status: 'duplicate' };
+      const o = tx.orderId ? this.store.getOrder(tx.orderId) : null;
+      this.store.addLedger({ type: 'in', amount: tx.amount, category: o ? (o.kind === 'survey' ? 'Khảo sát hộ' : 'Đăng ký học phần') : 'Tiền về chưa khớp đơn',
+        note: `${o ? o.id : 'chưa khớp'} · ${tx.provider}: ${String(tx.content).slice(0, 80)}`, method: 'Chuyển khoản (tự động)', ref: o ? o.id : tx.txId.slice(0, 30) });
+      if (!o) {
+        const note = tx.orderId ? `Không có đơn ${tx.orderId}` : 'Nội dung CK không có mã đơn IUH';
+        this.store.addBankTx({ ...tx, orderId: null, status: 'unmatched', note });
+        this.bb.warn('pay', `Tiền về ${tx.amount}đ chưa khớp đơn – ${note}`); this._change(); return { status: 'unmatched' };
+      }
+      const r = this._applyPayment(o, tx.amount, tx.provider);
+      this.store.addBankTx({ ...tx, orderId: o.id, status: r.status, note: r.note });
+      return r;
+    });
+  }
+  // Gán tay một giao dịch "chưa khớp" vào đơn (tiền đã nằm trong sổ, không ghi sổ lần nữa)
+  assignBankTx(txId, orderId) {
+    return this._live(async () => {
+      const t = this.store.listBankTx().find((x) => x.txId === txId); if (!t) throw new Error('Không tìm thấy giao dịch.');
+      if (t.status !== 'unmatched') throw new Error('Giao dịch này đã gán đơn.');
+      const o = this.store.getOrder(String(orderId || '').trim().toUpperCase()); if (!o) throw new Error('Không tìm thấy đơn.');
+      const r = this._applyPayment(o, t.amount, t.provider + ' (gán tay)');
+      this.store.updateBankTx(txId, { orderId: o.id, status: r.status, note: r.note });
+      return r;
+    });
+  }
+  _applyPayment(o, amount, provider) {
+    const vnd = (n) => n.toLocaleString('vi-VN') + 'đ';
+    let status, note, patch;
+    if (['paid', 'free', 'refunded'].includes(o.payStatus)) {
+      status = 'over'; note = `Đơn đã thanh toán/miễn phí từ trước – cần hoàn ${vnd(amount)}`;
+      patch = { logs: [...o.logs, `Nhận thêm ${vnd(amount)} qua ${provider} – đơn đã thanh toán, cần hoàn.`] };
+    } else if (o.status === 'cancelled') {
+      status = 'late'; note = `Đơn đã huỷ/hết hạn – liên hệ khách để hoàn ${vnd(amount)} hoặc tạo lại đơn`;
+      patch = { paidAmount: (o.paidAmount || 0) + amount, payNote: note, logs: [...o.logs, `Nhận ${vnd(amount)} qua ${provider} sau khi đơn đã huỷ.`] };
+    } else {
+      const got = (o.paidAmount || 0) + amount;
+      if (got >= o.price) {
+        status = got > o.price ? 'over' : 'matched'; note = got > o.price ? `Chuyển dư ${vnd(got - o.price)} – cần hoàn phần dư` : '';
+        patch = { payStatus: 'paid', paidAmount: got, payMethod: 'Chuyển khoản (tự động)', paidAt: Date.now(), payNote: note, logs: [...o.logs, `Đã nhận ${vnd(amount)} qua ${provider}${note ? ' – ' + note : ''}.`] };
+        if (o.status === 'awaiting_payment') patch.status = 'queued';
+      } else {
+        status = 'partial'; note = `Đã nhận ${vnd(got)}/${vnd(o.price)} – còn thiếu ${vnd(o.price - got)}`;
+        patch = { paidAmount: got, payNote: note, logs: [...o.logs, `Nhận ${vnd(amount)} qua ${provider} – ${note}.`] };
+      }
+    }
+    const next = this._save(o, patch);
+    this.bb[status === 'matched' ? 'info' : 'warn']('pay', `${o.id}: tiền về ${amount}đ (${provider}) → ${status}${note ? ' – ' + note : ''}`);
+    this._change();
+    return { status, note, order: next };
   }
   markFree(id) {
     return this._live(async () => {
