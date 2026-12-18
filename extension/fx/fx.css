@@ -1,0 +1,13 @@
+/* IU Helper 3.2 – lớp hiệu ứng mùa (Nhóm A). Không bao giờ nhận chuột/phím. */
+.iu-fx-front,.iu-fx-back{position:fixed;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;display:block;pointer-events:none!important;user-select:none;contain:strict;background:transparent}
+.iu-fx-front{z-index:50}
+/* Lớp nền (mặt trời, trăng, mây, pháo hoa) nằm sau nội dung popup: chỉ lộ ra ở phần đầu và khe giữa các thẻ. */
+.iu-fx-back{z-index:-1}
+/* Dải cảnh ở chân popup: canvas đầu tiên trong #iu-pet, nằm sau thú cưng (z-index của thú ≥ 2). */
+#iu-pet>canvas.iu-fx-strip,.iu-fx-strip{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;z-index:0;display:block;pointer-events:none!important;image-rendering:auto}
+/* Độ ưu tiên bằng 0 (:where) để mọi quy tắc của nhóm thú cưng luôn thắng. */
+:where(#iu-pet){position:relative;isolation:isolate}
+:where(#iu-pet>:not(.iu-fx-strip)){position:relative;z-index:1}
+/* Dải cảnh tuỳ chọn trên trang (mode "page", strip:true) */
+.iu-fx-band{position:fixed;left:0;right:0;bottom:0;height:48px;pointer-events:none!important;z-index:49}
+.iu-fx-hidden{display:none!important}
