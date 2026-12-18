@@ -67,6 +67,7 @@ Muốn tắt app: đóng cửa sổ đen (hoặc bấm Ctrl+C). Mật khẩu tro
    - Địa chỉ: `https://<tên miền web khách>/api/pay/webhook`.
    - SePay: chọn kiểu xác thực **API Key**, dán khoá vừa tạo.
    - Casso: dán khoá vào **Secure Token**.
+   - (Tuỳ chọn) Muốn SePay chỉ gửi giao dịch có mã đơn: vào cấu trúc mã thanh toán của SePay, đặt tiền tố `IUH`, phần sau gồm 12 ký tự chữ và số (nội dung mẫu: `IUH20261218AB12`), rồi bật "Chỉ gửi khi có mã thanh toán" ở webhook.
 4. Khi tiền về, app tìm `IUH <mã đơn>` trong nội dung chuyển khoản. Ngân hàng có viết hoa hay bỏ dấu cách vẫn khớp được.
    - **Đủ tiền**: đơn tự vào hàng đợi và tự ghi sổ.
    - **Chuyển thiếu**: đơn giữ ở "Chờ thanh toán", ghi số đã nhận. Đơn này không bị tự huỷ khi quá hạn.
