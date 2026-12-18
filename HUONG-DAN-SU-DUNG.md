@@ -1,4 +1,4 @@
-# App Đăng ký hộ học phần – IU Helper chạy 5 Chrome (bản 2.0)
+# App Đăng ký hộ học phần – IU Helper chạy 5 Chrome (bản 2.2)
 
 Bộ này gồm:
 - Một app chạy trên máy bạn, có bảng điều khiển.
@@ -84,26 +84,54 @@ MSSV khách nhập trên web được đối chiếu với bảng tiền tố ng
 
 ## 4. Mật khẩu khách
 - Trên web, khách nhập mật khẩu **2 lần**: cả hai ô đều ẩn, ô thứ hai không cho dán. Giống ô Tự đăng nhập của IU Helper.
-- Trình duyệt khách **mã hoá** mật khẩu bằng khoá công khai RSA của app trước khi gửi. Gói mã hoá gắn với MSSV, quá 15 phút là hết hiệu lực. Khoá sinh mới mỗi lần mở app.
-- Trong app, mật khẩu được giữ **mã hoá AES** trong RAM, không bao giờ ghi ra ổ đĩa, nhật ký hay hộp đen.
-- Thời điểm xoá:
-  - Đơn xong hoặc huỷ: xoá ngay.
-  - Đơn lỗi: giữ tối đa 2 giờ để bấm Chạy lại.
-  - Mọi đơn: tối đa 12 giờ.
-- Sai mật khẩu: IU Helper dừng ngay, không thử lại. Khách vào **Tra cứu đơn** nhập lại mật khẩu là đơn chạy tiếp.
+- Trình duyệt khách **mã hoá** mật khẩu bằng khoá công khai RSA của app trước khi gửi. Gói mã hoá gắn với MSSV, quá 15 phút là hết hiệu lực.
+- **Đơn đặt theo CTĐT (bản 2.2):** mật khẩu được cất trong **két** `data\ket\` trên ổ D, mã hoá AES-256-GCM, mỗi đơn một tệp. Khoá của két được Windows (DPAPI) khoá theo tài khoản Windows của bạn, nên chép thư mục `data` sang máy khác hay tài khoản khác cũng không mở được.
+- Két tự xoá mật khẩu (ghi đè rồi xoá tệp) khi:
+  - đơn Hoàn tất, Đã xử lý, Huỷ, Hoàn tiền, hoặc hết hạn thanh toán;
+  - chậm nhất 3 ngày sau ngày đăng ký khách chọn;
+  - khách chỉ Đọc CTĐT mà không mua: sau 24 giờ.
+- Đơn kiểu cũ (dán danh sách môn) vẫn giữ mật khẩu mã hoá trong RAM như trước: xong/huỷ xoá ngay, lỗi giữ tối đa 2 giờ, mọi đơn tối đa 12 giờ.
+- Sai mật khẩu: IU Helper dừng ngay, không thử lại. Khách vào **Tra cứu đơn** nhập lại mật khẩu là đơn chạy tiếp (đơn giỏ vẫn chạy đúng 08:00 ngày đã chọn).
+- Két bị khoá (băng đỏ trên bảng điều khiển, ví dụ khi đổi tài khoản Windows): các đơn giỏ chuyển "cần nhập lại mật khẩu", máy không bao giờ chạy với mật khẩu rỗng.
+
+## 4b. Đăng ký hộ theo CTĐT (bản 2.2)
+**Khách làm gì trên web (tab Đặt đăng ký):**
+1. ⭐ Đọc CTĐT tự động: nhập MSSV + mật khẩu 2 lần. Một slot rảnh đăng nhập Edusoft của khách, chỉ đọc trang Xem CTĐT rồi đăng xuất (tối đa 3 lần/ngày mỗi MSSV, 10 lần/giờ mỗi IP).
+   - Hoặc 📷 **Gửi ảnh CTĐT**: khách chụp 1–6 ảnh trang Xem CTĐT; trình duyệt của khách tự quét chữ (ảnh không gửi lên máy chủ). Cách này luôn bật, kể cả khi tắt Đọc CTĐT tự động. Môn cải thiện qua đường ảnh được tính giá môn chính (máy chủ không xác minh được "đã học"). Lần đầu trình duyệt tải ~7 MB thư viện đọc chữ.
+2. Bảng môn: tích môn chưa học vào giỏ; môn học cải thiện gõ mã vào ô riêng (chỉ nhận môn CTĐT ghi là đã học).
+3. Giỏ hàng: số tiền, thời khoá biểu dự kiến, **ngày đăng ký chính thức** của khoá mình (máy chạy lúc 08:00 ngày đó) + ô xác nhận ngày.
+4. Thanh toán VietQR, hạn 30 phút (máy chờ thêm 15 phút ân hạn rồi mới huỷ). Tiền về là hiện popup thành công.
+
+**Bạn làm gì:**
+- **Cài đặt** (lần đầu sau khi cập nhật, web **tạm đóng nhận đơn giỏ** cho tới khi bạn nhập đủ): Giá mỗi môn, Giá môn cải thiện (để 0 = tính bằng giá môn chính), Suất mỗi ngày (mặc định 25), Hạn thanh toán giỏ (30 phút), Bật Đọc CTĐT tự động, Kiểm tra mật khẩu lúc 20:00 hôm trước, và thông tin ngân hàng. Nên đặt **Thời gian tối đa mỗi đơn = 12 phút** (Edusoft mở trễ thì máy thử lại khoảng 5 phút trước khi báo Sai ngày).
+- **Trước mỗi ngày đăng ký – lấy danh sách lớp:** tab Chạy → bấm **Giữ slot cho chủ** trên một slot, mở slot đó, tự đăng nhập Edusoft bằng tài khoản của bạn. Sang tab **Lớp** → **Điền các môn còn thiếu** → **Lấy danh sách lớp** (mỗi môn cách nhau ~5 giây). Slot đang giữ không nhận việc của khách; xong thì bỏ giữ.
+  - Hoặc dán bảng lớp từ Edusoft vào ô ở tab Lớp: nhận cả kiểu dán thô lẫn kiểu dán của IUGen.
+  - Băng đỏ "môn chưa có danh sách lớp" trên tab Chạy / bảng Các ngày có đơn nghĩa là có khách đã trả tiền cho môn chưa có lớp: lấy lớp cho các mã đó trước 08:00. Tới giờ vẫn không có lớp thì môn đó bị bỏ qua và đơn chuyển Cần xử lý để bạn hoàn tiền môn đó.
+- **20:00 hôm trước:** máy tự đăng nhập thử từng đơn của ngày mai (cách nhau ≥ 5 giây, chỉ đăng nhập rồi thoát). Sai mật khẩu → đơn Cần xử lý, khách nhập lại trên trang Tra cứu.
+- **08:00:** đơn chạy theo thứ tự ai đặt trước chạy trước; 5 slot đầu chạy ngay, còn lại nối tiếp.
+- **Edusoft báo ngoài thời gian đăng ký:** đơn chuyển "Sai ngày – chọn lại ngày", mật khẩu vẫn giữ; khách đổi ngày ở trang Tra cứu, không trả tiền lại. Nếu hôm đó Edusoft chỉ mở trễ, bấm **Chạy lại các đơn Sai ngày hôm nay** trên bảng điều khiển.
+- **Hoàn tiền** một đơn chưa chạy = huỷ đơn và xoá mật khẩu. Tiền về sau khi đơn đã huỷ vì hết hạn: nếu ngày còn suất máy tự giữ lại đơn (khách chỉ cần nhập lại mật khẩu), không thì đơn hiện trong danh sách Cần hoàn tiền.
 
 ## 5. Đưa web khách lên Internet + chống spam/hacker
-1. Cài cloudflared: `winget install Cloudflare.cloudflared`.
-2. Có link ngay: bấm đúp **`Mo-Cloudflare-Tunnel.cmd`**. Muốn tên miền riêng thì tạo Named Tunnel trỏ vào `http://127.0.0.1:48300`.
-3. **Chỉ** trỏ tunnel vào cổng 48300. Không bao giờ đưa cổng 48200 ra ngoài.
-4. Bật thêm trên Cloudflare (miễn phí). Hướng dẫn chi tiết có ở Cài đặt:
+1. **Tên miền riêng (đã làm):** `iuhelper.id.vn` (miễn phí 2 năm ở Tenten, đến 18/12/2028) đã chuyển nameserver sang Cloudflare. Trên Cloudflare có đường hầm **`iuhelper-web`** trỏ `iuhelper.id.vn` → `http://127.0.0.1:48300`.
+2. **cloudflared:** file `D:\EdusoftTool\tools\cloudflared.exe` (bản chính thức, có chữ ký Cloudflare). Không cần winget, không cài dịch vụ Windows, không ghi vào ổ C.
+3. **Token đường hầm (làm 1 lần):** trên Cloudflare vào Networking → Tunnels → `iuhelper-web`, bấm nút copy cạnh dòng `cloudflared.exe service install …`, rồi bấm đúp **`Luu-Token-Tunnel.cmd`**. Token được lưu vào `data\cloudflare-tunnel.token`: chỉ tài khoản Windows của bạn đọc được, không lên GitHub, không hiện trên màn hình, và bị xoá khỏi clipboard ngay sau khi lưu.
+4. **Chạy:** mở `Mo-App-5-Chrome.cmd` là đường hầm tự chạy cùng app. Đóng cửa sổ app là đường hầm đóng. Bảng điều khiển có ô 🌐 báo trạng thái: Online / Đang nối / Lỗi. cloudflared sập thì app tự mở lại; token sai thì app dừng và báo cách sửa.
+   - `Mo-Cloudflare-Tunnel.cmd` chỉ dùng khi muốn chạy đường hầm riêng. Khi chưa có token, file này tạo link tạm trycloudflare để thử.
+   - Link tạm trycloudflare chỉ để thử: mỗi lần mở đổi link, nên webhook SePay sẽ hỏng; giới hạn 200 yêu cầu cùng lúc.
+5. **Chỉ** trỏ tunnel vào cổng 48300. Không bao giờ đưa cổng 48200 ra ngoài.
+6. Bật thêm trên Cloudflare (miễn phí). Hướng dẫn chi tiết có ở Cài đặt:
    - **Turnstile** (ô "Tôi là người thật"): tạo widget, rồi dán Site key + Secret key vào Cài đặt.
    - **Bot Fight Mode**.
    - **WAF Rate limiting**: `/api/` 30 lần/phút/IP thì chặn 10 phút.
    - **Always Use HTTPS + HSTS**.
    - Khi đã chạy qua tunnel, tick "Chỉ nhận truy cập đi qua Cloudflare".
-5. Lớp bảo vệ có sẵn trong app:
-   - Giới hạn tốc độ theo IP.
+7. Lớp bảo vệ có sẵn trong app:
+   - Giới hạn tốc độ theo IP, có tính tới việc nhiều SV dùng chung một IP (Wi-Fi trường/KTX, 4G):
+     - Tệp tĩnh không bị giới hạn chặt. Cloudflare giữ bản sao 10 phút, nên giờ cao điểm phần lớn yêu cầu không chạm tới máy chạy app.
+     - API: 600 yêu cầu/phút/IP. Vượt thì trả 429, **không** chặn IP.
+     - Trang tra cứu tự làm mới: tra đúng mã chỉ giới hạn 40 lần/phút cho mỗi đơn. Còn xa giờ mở cổng thì trang tự làm mới 30 giây/lần; tab ẩn thì ngừng.
+     - Số đơn mỗi giờ mỗi IP mặc định 40. Vượt thì trả 429 kèm lời nhắn, không chặn.
    - Bẫy bot: ô ẩn, và từ chối form điền quá nhanh.
    - Tự chặn IP sau 12 lần đáng ngờ trong 15 phút (sai mã đơn, sai mã tra cứu, dính bẫy…).
    - Kiểm tra Origin; CSP chặn script lạ; không cho nhúng iframe.
@@ -125,5 +153,8 @@ Slot Chrome sập thì app tự mở lại (tối đa 3 lần / 10 phút). Quá 
 - Không giả thao tác người để né phát hiện.
 
 ## 8. Kiểm thử (dành cho Claude/nhà phát triển)
-- `node tests\unit_app.js`: 82 kiểm tra (mã hoá, VietQR, webhook ngân hàng, MSSV → ngành, dòng tiền, chống spam, hộp đen, API), không cần Chrome. GitHub Actions (`.github/workflows/kiem-thu.yml`) tự chạy bộ này mỗi lần đẩy code hoặc mở PR.
-- `tests\e2e_slots.js`, `tests\e2e_gate.js`: chạy với Chrome thật và Edusoft/qato giả (thư mục `mock` trong máy Claude), 60 + 5 kiểm tra.
+- Bấm **Chay-Kiem-Thu.cmd** (tệp tạm để trên ổ D): chạy 10 bộ không cần Chrome. GitHub Actions (`.github/workflows/kiem-thu.yml`) cũng tự chạy các bộ này mỗi lần đẩy code hoặc mở PR.
+  - `unit_app` 82 (mã hoá, VietQR, webhook ngân hàng, MSSV → ngành, dòng tiền, chống spam, hộp đen, API) · `unit_tunnel` 29 · `unit_chiu_tai` 17
+  - `unit_gio` 53 (ngày đăng ký, cấu hình giỏ) · `unit_cart` 32 (giá, TKB dự kiến, kế hoạch, giới hạn bước) · `unit_ket` 16 (két mật khẩu) · `unit_iugen` 54 (dán bảng lớp)
+  - `unit_dieu_phoi` 177 (điều phối, két, đọc CTĐT, lấy lớp, sai ngày, kiểm tra 20:00) · `unit_gio_api` 117 (API web khách) · `unit_bang_dieu_khien` 70
+- Cần Chrome thật: `ui_gio` 123 (web khách với máy chủ thật), `e2e_ctdt` 60, `e2e_slots` 60, `e2e_gate` 5 (Edusoft/qato giả, thư mục `mock` trong máy Claude).

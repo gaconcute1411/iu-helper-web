@@ -1,0 +1,78 @@
+= ee A —— anemone -- -— AA LOO. _ 7 ORF
+
+30 . PEO22IU . Engineering Ethics (thu) . 3 . 0 . 2026 . 2
+31   |SO58IU   Time Series & Forecasting (thu)   3   0   2026   2
+32   ISO8SIU   Facility Layout (thu)   3   o   2026   2   0101
+33   IS0861U   Human Factors (thu)   3   0   2026   2   0101   X
+34 . _—I$088IU . Quality Control (thu) . 3 . 0 . 2026 . 3
+35 . IS113IU . Engineering Computing Skills (thu) . 3 . 0 . 2027 . 1 . O101 . Xx
+36   ISO91IU   Management Information Systems (thu)   30   2027   1   X
+37 . IS03SIU . Systems Engineering (thu) . 3 . 0 . 2027 . 1 . 0101
+38 | IS11OIU | Procurement Management (thu) | 2 | 0 | 2027 | 1
+39 . I$1O91U . Materials Handling Systems (thu) . 2 . 0 . 2027 . 1
+40   IS1OSIU   Cold Chain Systems (thu)   30   2027   1
+   41   IS0231U   Inventory Management (thu)   3   0   20271
+   42   IS031IU   Experimental Design (thu)   30   2027   1   O101
+43   PE019IU   Ho Chi Minh Thoughts (thu)   2   0   2027   2
+   44   ISO82IU   Retail Management (thu)   3   0   2027   2   0202
+45   ISO66IU   Data Mining (thu)   3   0   2027   2   0202
+46   IS114IU   Scientific Research Writing (thu)   3   0   2027   2   0202
+47   ISQ78IU   Supply Chain Design (thu)   30   2027   2
+48   ISI06IU   E-Commerce Systems (thu)   3   0   2027   2   0202
+49   IS072IU   Port Planning (thu)   3   0   2027   2   0202
+50 . ISD27IU . Scheduling & Sequencing (thu) . 3 . 0 . 2027 . 2
+   51   ISO65IU   Supply Risk Management (thu)   3   a   2027   2
+52   Is070iu   Internship 2 (thu)   3   0   2027   3
+53   ISO4I1U   Lean Production (thu)   3   0   2028   1   0303
+54   ISO33IU   Multi-Criteria Decision Making (thu)   3   o   2028   1   0303
+55   Is10oiu   Decision Analytics (thu)   3   0   2028   1   0303   X
+   56   _—IS062I1U   E-Logistics (thu)   3   0   2028   1   0303
+57‘   I$1Q7IU   Supply Chain Simulation (thu)   3   0   2028   1   0303
+   58   ISO921U   Data Collection & Analysis (thu)   3   0   2028   1   0303
+59   Is045iu   Leadership (thu)   3   0   2028   1   0303   X
+60   ISO63]U   Sustainability (thu)   3   0   2028   1   0303
+   61   ISO25IU   Quality Management (thu)   3   0   2028   1   0303
+   62   ISO671U   International Transportation (thu)   3   0   2028   1
+63   MAFE2O7IU   Decision Making (thu)   3   0   2028   2   0505
+64 . |SO9SIU . Intelligent Systems (thu) . 3 . 0 . 2028 . 2 . 0404
+
+I .. |   --------   lo.   eo        |   -   |.     [ i... |   -   |
+= ee A —— anemone -- -— AA LOO. _ 7 ORF
+
+30   PEO22IU   Engineering Ethics (thu)   3   0   2026   2
+31 . ISD58IU . Time Series & Forecasting (thu) . 30 . 2026 . 2
+32   ISQ85IU   Facility Layout (thu)   3   o   2026   2   0101
+33   ISO86I1U   Human Factors (thu)   3   a   2026   2   0101   xX
+34 . IS088IU . Quality Control (thu) . 3 . 0 . 2026 . 3
+35   IS113IU   Engineering Computing Skills (thu)   3   0   2027   1   O101   X
+36 . IS091IU . Management Information Systems (thu) . 3 . 0 . 2027 . 1 . Xx
+37   1SQ3SIU   Systems Engineering (thu)   3   0   2027   1   0101
+38   IS11OIU   Procurement Management (thu)   2   0   2027   1
+39 . —‘IS1O9IU . Materials Handling Systems (thu) . 2 . 0 . 2027 . 1
+40 . lS10SIU . Cold Chain Systems (thu) . 3 . a . 2027 . 1
+41 . IS023IU . Inventory Management (thu) . 30 . 2027 . 1
+42 . ISO31IU . Experimental Design (thu) . 3 . 0 . 2027 . 1 . 0101
+43 . PE019IU . Ho Chi Minh Thoughts (thu) . 2 . 0 . 2027 . 2
+44   «ISO821U   Retail Management (thu)   3   i)   2027   2   0202
+45   ISQ66IU   Data Mining (thu)   3   0   2027   2   O202
+46 . —sIS1l4IU . Scientific Research Writing (thu) . 3 . i) . 2027 . 2 . 0202
+47   IS078IU   Supply Chain Design (thu)   3   0   2027   2
+48 . I$1O6IU . E-Commerce Systems (thu) . 3 . 0 . 2027 . 2 . 0202
+49   ISO72IU   Port Planning (thu)   3   0   2027   2   0202
+50   IS0271U   Scheduling & Sequencing (thu)   3   0   2027   2
+51 | IS065IU | Supply Risk Management (thu) | 3 | 0 | 2027 | 2
+52   IS0701U   Internship 2 (thu)   3   0   2027   3
+53   IS041IU   Lean Production (thu)   3   0   2028   1   0303
+54s   IS0331U   Multi-Criteria Decision Making (thu)   3   o   2028   1   0303
+55   IS1D0IU   Decision Analytics (thu)   3   0   2028   1   0303   X
+56‘   1SO62]U   E-Logistics (thu)   3   0   2028   1   0303
+57   IS1O71U   Supply Chain Simulation (thu)   3   a   2028   1   0303
+58 . IS092IU . Data Collection & Analysis (thu) . 30 . 20281 . 0303
+   59   IS045IU   Leadership (thu)   30   2028   1   0303   x
+60   _—ISO63IU   Sustainability (thu)   3   0   2028   1   0303
+61 . IS025IU . Quality Management (thu) . 3 . i) . 2028 . 1 . 0303
+62 . I$O67IU . International Transportation (thu) . 30 . 2028 . 1
+63 . MAFE207IU . Decision Making (thu) . 3 . a . 2028 . 2 . 0505
+ | 64 | ISO95IU | Intelligent Systems (thu) | 3 | 0 | 2028 | 2 | 0404
+
+I .. |   --------   lo.   eo        |   -   |.     [ i... |   -   |

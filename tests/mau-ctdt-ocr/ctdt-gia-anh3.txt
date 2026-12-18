@@ -1,0 +1,78 @@
+= ee A —— anemone -- -— AA LOO. _ 7 ORF
+
+ . 62 . _—ISO067IU . International Transportation (thu) . 3 . 0 . 2028 . 1
+63   MAFE207IU   Decision Making (thu)   3   0   2028   2   0505
+   64   IS095IU   Intelligent Systems (thu)   3   0   2028   2   0404
+65   ba123Iu   Principles of Management (thu)   3   0   2028   2   0505
+66 . lSO83IU . Capstone Design (thu) . 3 . 0 . 2028 . 2 . 0505
+67 . MAFE2151U . Financial Management (thu) . 3 . 0 . 2028 . 2 . 0505
+68 . IT007UN . Communicating Information (thu) . 3 . 0 . 2028 . 2 . 0505
+   69   BA032IU   Sales Management (thu)   3   o   2028   2   0505
+70 . BA197I1U . Introduction to Sociology (thu) . 3 . 0 . 2028 . 2 . 0505
+   71   MAFE4O2IU   Portfolio Management (thu)   3   0   2028   2   0505
+   72   PHO47IU   Navigation Systems (thu)   3   0   2028   2   0505
+73   ISO99IU   Commercial Data Systems (thu)   3   i)   2028   2   0404
+74   IT120IU   Entrepreneurship (thu)   3   0   2028   2   O505
+75 . ENEE2OO1IU . Environmental Engineering (thu) . 3 . a . 2028 . 2 . 0505
+76   mafe308Iu   Financial Risk Management 1 (thu)   3   0   2028   2   0505
+77 | ENEE2OO8IU | Environmental Ecology (thu) | 3 | 0 | 2028 | 2 | O505
+ . 78 . BA1S6IU . Human Resources (thu) . 3 . 0 . 2028 . 2 . O505
+79 . BAI19IU . Macroeconomics (thu) . 3 . 0 . 2028 . 2 . 0505
+80 . —sMAFE1QSIU . Financial Economics (thu) . 3 . i) . 2028 . 2 . 0505
+   81   BA117IU   Microeconomics (thu)   3   0   2028   2   0505
+82   MAFE2O9IU   Financial Markets (thu)   3   0   2028   2   0505
+83 . BA118IU . Psychology (thu) . 3 . 0 . 2028 . 2 . O505
+84   BA130IU   Organizational Behavior (thu)   3   0   2028   2   0505   BA032IU
+85 . PH027IU . Earth Observation (thu) . 3 . 0 . 2028 . 2 . O505
+86 . CHE2O41IU . Mass Transfer (thu) . 3 . 0 . 2028 . 2 . 0505
+87 . ISO26IU . Project Management (thu) . 3 . 0 . 2028 . 2 . 0505
+   88   —sISD93IU   Predictive Analytics (thu)   3   0   2028   2   0505
+89 . BA115IU . Business Administration (thu) . 3 . 0 . 2028 . 2 . O505
+90 | EEO49IU | Electrical Engineering (thu) | 3 | 0 | 2028 | 2 | 0505
+ . 91‘ . ISO96IU . Big Data Analytics (thu) . 3 . 0 . 2028 . 2 . 0404
+92   CES051U   Geotechnics (thu)   3   0   2028   2   0505
+93   BA0O3IU   Principles of Marketing (thu)   3   0   2028   2   0505   X
+94   1T151IU   Statistical Methods (thu)   3   0   2028   2   0505
+95   BM033IU   Health Care IT (thu)   3   o   2028   2   0505
+96   IS0711U   Thesis (thu)   10   0   2029   1
+
+I .. |   --------   lo.   eo        |   -   |.     [ i... |   -   |
+= ee A —— anemone -- -— AA LOO. _ 7 ORF
+
+62 . IS067IU . International Transportation (thu) . 3 . 0 . 2028 . 1
+63 . MAFE2D7IU . Decision Making (thu) . 3 . i) . 2028 . 2 . 0505
+64   IS0951U   Intelligent Systems (thu)   3   0   2028   2   0404
+65   BA123IU   Principles of Management (thu)   3   0   2028   2   0505
+66   IS083IU   Capstone Design (thu)   30   2028   2   0505
+67   MAFE2ISIU   Financial Management (thu)   3   0   2028   2   0505
+68s   IT0O7UN   Communicating Information (thu)   3   0   2028   2   0505
+ | 69s | BA032IU | Sales Management (thu) | 3 | 0 | 2028 | 2 | 0505
+70   BAl97IU   Introduction to Sociology (thu)   3   0   2028   2   0505
+71   MAFE402IU   Portfolio Management (thu)   3   0   2028   2   0505
+72 . PH0047IU . Navigation Systems (thu) . 3 . 0 . 2028 . 2 . 0505
+   73   IS0099IU   Commercial Data Systems (thu)   3   0   2028   2   0404
+74   1T120IU   Entrepreneurship (thu)   3   0   2028   2   0505
+75   ENEE20O1IU   Environmental Engineering (thu)   3   0   2028   2   O505
+76   MAFE308IU   Financial Risk Management 1 (thu)   3   0   2028   2   0505
+   77   ENEE2008IU   Environmental Ecology (thu)   3   0   2028   2   0505
+78   BA156IU   Human Resources (thu)   3   0   2028   2   0505
+   79   BA119IU   Macroeconomics (thu)   3   0   2028   2   O505
+80 | MAFE1O5IU | Financial Economics (thu) | 3 | 0 | 2028 | 2 | 0505
+81   BA117IU   Microeconomics (thu)   3   0   2028   2   0505
+82   MAFE209IU   Financial Markets (thu)   3   0   2028   2   0505
+ . 83 . BAI18IU . Psychology (thu) . 3 . 0 . 2028 . 2 . 0505
+84 . BA130IU . Organizational Behavior (thu) . 3 . 0 . 2028 . 2 . 0505 . BA032IU
+85 . PHO271U . Earth Observation (thu) . 3 . 0 . 2028 . 2 . 0505
+86 . CHE2041IU . Mass Transfer (thu) . 3 . 0 . 2028 . 2 . 0505
+87 . IS026IU . Project Management (thu) . 30 . 2028 . 2 . 0505
+88   Is093iu   Predictive Analytics (thu)   3   0   2028   2   O505
+89   BA115IU   Business Administration (thu)   3   0   2028   2   0505
+90 . EE049IU . Electrical Engineering (thu) . 3 . 0 . 2028 . 2 . 0505
+91   IS096IU   Big Data Analytics (thu)   3   i)   2028   2   0404
+92   CE505IU   Geotechnics (thu)   3   0   2028   2   0505
+93   BA003IU   Principles of Marketing (thu)   3   0   2028   2   0505   X
+94   IT1S1IU   Statistical Methods (thu)   3   0   2028   2   0505
+95 . BMO33IU . Health Care IT (thu) . 30 . 2028 . 2 . 0505
+96   IS071IU   Thesis (thu)   100   2029   1
+
+I .. |   --------   lo.   eo        |   -   |.     [ i... |   -   |

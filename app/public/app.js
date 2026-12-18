@@ -2,6 +2,13 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TUNVI = { connected: ['🌐 Online', 'ok'], connecting: ['🌐 Đang nối…', 'warn'], error: ['🌐 Lỗi đường hầm', 'bad'], no_token: ['🌐 Chưa có token', 'muted'], no_cloudflared: ['🌐 Thiếu cloudflared', 'bad'], off: ['🌐 Tắt', 'muted'] };
+  function tunnelChip(t) {
+    if (!t) return '';
+    const [vi, cls] = TUNVI[t.state] || ['🌐 ' + t.state, 'muted'];
+    const tip = t.state === 'connected' ? `Web khách đang ra Internet qua Cloudflare (${t.connections} kết nối${t.location ? ', ' + t.location : ''})` : (t.lastError || 'Đường hầm Cloudflare chạy cùng app');
+    return `<span class="tun ${cls}" title="${esc(tip)}">${vi}${t.state === 'connected' ? ' · ' + t.connections : ''}</span>`;
+  }
   const KIND = { course: 'Môn học', service: 'Dịch vụ', firstyear: 'Năm nhất' };
   const money = (n) => (Number(n) || 0).toLocaleString('vi-VN') + 'đ';
   const PAYVI = { unpaid: 'chưa thu', paid: 'đã thu', free: 'miễn phí', refunded: 'đã hoàn' };
@@ -24,27 +31,32 @@
   }));
 
   // ---------- slot + hàng đợi (cập nhật trực tiếp qua SSE)
-  let SNAP = null, FILTER = 'active', ORDERS = [];
+  let SNAP = null, FILTER = 'active', ORDERS = [], DAYS = [];
   function renderSlots() {
     if (!SNAP) return;
     const c = SNAP.counts;
     $('#bbBadge').hidden = !SNAP.bbUnseen; $('#bbBadge').textContent = SNAP.bbUnseen; $('#secBadge').hidden = !SNAP.bans; $('#secBadge').textContent = SNAP.bans;
-    $('#stats').innerHTML = (c.awaiting_payment ? `<span class="warn">💳 Chờ TT ${c.awaiting_payment}</span>` : '') + `<span>Chờ ${c.queued}</span><span>Chạy ${c.running + c.awaiting_review}</span><span>Cần xử lý ${c.needs_attention}</span><span>Xong ${c.done}</span><span title="Mật khẩu đang giữ trong RAM">🔑 ${SNAP.passwordsHeld}</span>`;
+    $('#stats').innerHTML = (c.awaiting_payment ? `<span class="warn">💳 Chờ TT ${c.awaiting_payment}</span>` : '') + `<span>Chờ ${c.queued}</span><span>Chạy ${c.running + c.awaiting_review}</span><span>Cần xử lý ${c.needs_attention}</span><span>Xong ${c.done}</span><span title="Mật khẩu đang giữ trong RAM">🔑 ${SNAP.passwordsHeld}</span>` + tunnelChip(SNAP.tunnel);
+    $('#cartBanner').hidden = !SNAP.cartWarn; $('#cartBanner').textContent = SNAP.cartWarn || '';
+    $('#ketBanner').hidden = !SNAP.ketError; $('#ketBanner').textContent = SNAP.ketError ? '🔑 Két mật khẩu không dùng được – ' + SNAP.ketError + ' Đơn giỏ hàng đã trả tiền sẽ chuyển "Cần xử lý" và khách phải nhập lại mật khẩu.' : '';
+    renderCollect();
     $('#pause').textContent = SNAP.paused ? 'Tiếp tục hàng đợi' : 'Tạm dừng hàng đợi';
     $('#pauseInfo').textContent = SNAP.paused ? 'Hàng đợi đang tạm dừng – slot không nhận đơn mới.' : '';
     $('#slots').innerHTML = SNAP.slots.map((s) => {
       const st = s.orderId ? s.status : s.running ? 'idle' : 'stopped', pct = s.progress && s.progress.total ? Math.round(100 * s.progress.done / s.progress.total) : 0;
-      return `<div class="slot${s.running ? '' : ' off'}"><div class="sh">Slot ${s.slotId}<span class="st ${st}">${ST[st] || st}</span></div>
+      return `<div class="slot${s.running ? '' : ' off'}${s.reserved ? ' rsv' : ''}"><div class="sh">Slot ${s.slotId}<span class="st ${st}">${ST[st] || st}</span></div>
+        ${s.reserved ? '<div class="rsvtag">🔒 Giữ cho chủ dự án</div>' : ''}
         <div class="who">${s.orderId ? (s.kind === 'survey' ? '⭐ ' : '📝 ') + esc(s.studentCode) : '<span class="muted">—</span>'}</div>
         ${s.orderId ? `<div class="muted sm">${esc(s.orderId)} · ${s.progress.done}/${s.progress.total}</div><div class="bar"><i style="width:${pct}%"></i></div>` : ''}
         <div class="log">${esc(s.lastLog || '')}</div>
-        <div class="acts">${s.running ? `<button class="btn ghost sm" data-focus="${s.slotId}">Xem</button>` : `<button class="btn ghost sm" data-start="${s.slotId}">Mở</button>`}${s.orderId ? `<button class="btn ghost sm" data-release="${s.slotId}">Giải phóng</button>` : ''}</div></div>`;
+        <div class="acts">${s.running ? `<button class="btn ghost sm" data-focus="${s.slotId}">Xem</button>` : `<button class="btn ghost sm" data-start="${s.slotId}">Mở</button>`}${s.orderId ? `<button class="btn ghost sm" data-release="${s.slotId}">Giải phóng</button>` : ''}<button class="btn ${s.reserved ? 'pri' : 'ghost'} sm" data-reserve="${s.slotId}" data-on="${s.reserved ? 0 : 1}">${s.reserved ? 'Bỏ giữ slot' : 'Giữ slot cho chủ'}</button></div></div>`;
     }).join('');
   }
   $('#slots').onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     try {
       if (b.dataset.focus) await api(`/api/slots/${b.dataset.focus}/focus`, {});
+      if (b.dataset.reserve) await api(`/api/slots/${b.dataset.reserve}/reserve`, { on: b.dataset.on === '1' });
       if (b.dataset.start) await api('/api/slots/start', { ids: [Number(b.dataset.start)] });
       if (b.dataset.release && confirm('Giải phóng slot này? Đơn đang chạy sẽ chuyển sang Cần xử lý.')) await api(`/api/slots/${b.dataset.release}/release`, {});
     } catch (err) { alert(err.message); }
@@ -53,7 +65,34 @@
   $('#stopAll').onclick = async () => { if (confirm('Tắt tất cả slot Chrome? Đơn đang chạy sẽ chuyển sang Cần xử lý.')) try { await api('/api/slots/stop', {}); } catch (e) { alert(e.message); } };
   $('#pause').onclick = async () => { try { await api(SNAP && SNAP.paused ? '/api/queue/resume' : '/api/queue/pause', {}); } catch (e) { alert(e.message); } };
   document.querySelectorAll('#otabs button').forEach((b) => (b.onclick = () => { FILTER = b.dataset.f; document.querySelectorAll('#otabs button').forEach((x) => x.classList.toggle('on', x === b)); renderOrders(); }));
-  async function loadOrders() { try { ORDERS = (await api('/api/orders')).orders; renderOrders(); } catch {} }
+  async function loadOrders() { try { const r = await api('/api/orders'); ORDERS = r.orders; DAYS = r.days || []; renderDays(); renderOrders(); renderRerun(); } catch {} }
+  // Nút "Chạy lại các đơn Sai ngày hôm nay" (Edusoft mở cổng trễ): chỉ hiện khi có đơn như vậy
+  const vnToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  function renderRerun() {
+    const n = ORDERS.filter((o) => o.status === 'needs_attention' && o.wrongDate && o.regDate === vnToday() && ['paid', 'free'].includes(o.payStatus)).length;
+    $('#rerunWrong').hidden = !n; $('#rerunWrong').textContent = `↻ Chạy lại các đơn Sai ngày hôm nay (${n})`;
+  }
+  $('#rerunWrong').onclick = async () => {
+    if (!confirm('Đưa các đơn "Sai ngày" có ngày đăng ký HÔM NAY vào hàng đợi để chạy ngay?\nChỉ làm khi bạn chắc Edusoft đã mở cổng (ví dụ cổng mở trễ).')) return;
+    try { const r = await api('/api/orders/rerun-wrong-date', {}); alert(`Đã đưa ${r.queued.length} đơn vào hàng đợi.` + (r.skipped.length ? ` ${r.skipped.length} đơn không còn mật khẩu (khách cần nhập lại): ${r.skipped.join(', ')}` : '')); loadOrders(); }
+    catch (err) { alert(err.message); }
+  };
+  const fillBtn = (codes) => `<button class="btn ghost sm" type="button" data-fill="${esc(codes.join(' '))}">Điền vào Lấy danh sách lớp</button>`;
+  function renderDays() {
+    $('#daysCard').hidden = !DAYS.length;
+    $('#days').innerHTML = DAYS.length ? '<table class="tbl"><tr><th>Ngày đăng ký</th><th>Đã trả</th><th>Đang chờ trả</th><th>Còn suất</th><th>Môn chưa có lớp</th></tr>' + DAYS.map((d) => `<tr><td>${esc(d.regDate)}${d.tomorrow ? ' <b>(ngày mai)</b>' : d.today ? ' <b>(hôm nay)</b>' : ''}</td><td>${Number(d.paid) || 0}</td><td>${Number(d.waiting) || 0}</td><td class="${d.capLeft <= 0 ? 'low' : ''}">${Number(d.capLeft) || 0}</td><td class="nocl">${(d.noClass || []).length ? '⚠ ' + d.noClass.map(esc).join(', ') + ' ' + fillBtn(d.noClass) : '—'}</td></tr>`).join('') + '</table>' : '';
+    // Cảnh báo đỏ: đơn đã trả tiền còn môn chưa có danh sách lớp (08:00 máy không đăng ký được môn đó → phải hoàn tiền). Ngày mai nổi bật.
+    const miss = DAYS.filter((d) => (d.noClass || []).length).sort((a, b) => (b.tomorrow - a.tomorrow) || (b.today - a.today));
+    $('#noClassWarn').hidden = !miss.length;
+    $('#noClassWarn').innerHTML = miss.map((d) => `<div class="${d.tomorrow || d.today ? 'hot' : ''}">${d.tomorrow ? '🔥 NGÀY MAI ' : d.today ? '🔥 HÔM NAY ' : ''}📅 ${esc(d.regDate)}: đơn đã trả tiền còn ${d.noClass.length} môn chưa có danh sách lớp – ${d.noClass.map(esc).join(', ')}${fillBtn(d.noClass)}</div>`).join('')
+      + (miss.length ? '<div class="sm" style="font-weight:400">Lấy danh sách lớp trước 08:00; môn nào tới giờ vẫn không có lớp thì máy không đăng ký được và phải hoàn tiền phần đó.</div>' : '');
+  }
+  // Nút "Điền vào Lấy danh sách lớp": sang tab Lớp, điền sẵn các mã còn thiếu
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fill]'); if (!b) return;
+    document.querySelector('.tab[data-tab=cat]').click();
+    $('#colCodes').value = b.dataset.fill; $('#colCodes').focus();
+  });
   function renderOrders() {
     const q = ($('#oSearch').value || '').trim().toUpperCase();
     const list = ORDERS.filter((o) => FILTER === 'all' || (FILTER === 'active' ? ['queued', 'running', 'awaiting_review'].includes(o.status) : FILTER === 'done' ? ['done', 'resolved', 'cancelled'].includes(o.status) : o.status === FILTER))
@@ -62,11 +101,12 @@
       const what = o.kind === 'survey' ? o.surveyKinds.map((k) => KIND[k]).join(' + ') + (o.surveyYear ? ` · ${o.surveyYear} HK${o.surveySem}` : '') : o.parsedPlan.map((c) => c.code + '(' + c.options.map((x) => x.group).join('/') + ')').join(' ');
       const res = o.kind === 'survey' ? o.surveyResult.map((r) => `${KIND[r.kind]}: ${r.n ? (r.kind === 'course' ? r.n + ' phiếu' : '✓') : r.note || '—'}`).join(' · ')
         : (o.savedCourses.length ? '✅ ' + o.savedCourses.join(', ') : '') + (o.missingCourses.length ? ' ⚠ thiếu ' + o.missingCourses.join(', ') : '');
-      return `<div class="ord"><div class="t">${o.kind === 'survey' ? '⭐' : '📝'} <b>${esc(o.studentCode)}</b>${o.major ? ` <span class="muted sm">${esc(o.major)}</span>` : ''}<span class="st ${o.status}">${ST[o.status]}</span><span class="muted sm">${esc(o.id)} · lần ${o.attempt} · ${o.source === 'web' ? 'web' : 'tay'}${o.contact ? ' · ' + esc(o.contact) : ''}${o.scheduledAt ? ' · ⏰ ' + new Date(o.scheduledAt).toLocaleString('vi-VN') : ''}${o.kind === 'register' ? (o.passwordHeld ? ' · 🔑 có mật khẩu' : ' · 🔑 không có mật khẩu') : ''}</span><span class="pay ${o.payStatus}">${o.price || o.paidAmount ? money(o.paidAmount || o.price) + ' · ' : ''}${PAYVI[o.payStatus] || ''}</span></div>
+      return `<div class="ord"><div class="t">${o.kind === 'survey' ? '⭐' : '📝'} <b>${esc(o.studentCode)}</b>${o.major ? ` <span class="muted sm">${esc(o.major)}</span>` : ''}<span class="st ${o.status}">${ST[o.status]}</span><span class="muted sm">${esc(o.id)} · lần ${o.attempt} · ${o.source === 'web' ? 'web' : 'tay'}${o.contact ? ' · ' + esc(o.contact) : ''}${o.scheduledAt ? ' · ⏰ ' + new Date(o.scheduledAt).toLocaleString('vi-VN') : ''}${o.kind === 'register' ? (o.passwordHeld ? (o.passwordWhere === 'ket' ? ' · 🔑 có mật khẩu (két)' : ' · 🔑 có mật khẩu') : ' · 🔑 không có mật khẩu') : ''}</span><span class="pay ${o.payStatus}">${o.price || o.paidAmount ? money(o.paidAmount || o.price) + ' · ' : ''}${PAYVI[o.payStatus] || ''}</span></div>
+        ${o.regDate ? `<div class="cols"><span>📅 Ngày ĐK: ${esc(o.regLabel || o.regDate)}</span><span>Thứ tự: ${o.position ? '#' + Number(o.position) : '—'}</span><span class="ket">Két: ${o.ketDeleteAfter ? '🔑 xoá lúc ' + esc(new Date(o.ketDeleteAfter).toLocaleString('vi-VN')) : '—'}</span></div>` : ''}
         <div class="acts">${o.status === 'awaiting_review' ? `<button class="btn green sm" data-a="approve" data-id="${o.id}">Duyệt & Lưu</button>` : ''}
           ${o.status === 'needs_attention' ? `<button class="btn pri sm" data-a="retry" data-id="${o.id}" data-k="${o.kind}" data-pw="${o.passwordHeld ? 1 : 0}">Chạy lại</button><button class="btn ghost sm" data-a="resolve" data-id="${o.id}">Đã xử lý</button>` : ''}
           ${o.payStatus === 'unpaid' && o.status !== 'cancelled' ? `<button class="btn green sm" data-a="paid" data-id="${o.id}" data-p="${o.price}">💵 Đã nhận tiền</button><button class="btn ghost sm" data-a="free" data-id="${o.id}">Miễn phí</button>` : ''}
-          ${o.payStatus === 'paid' && ['needs_attention', 'cancelled', 'resolved'].includes(o.status) ? `<button class="btn ghost sm" data-a="refund" data-id="${o.id}" data-p="${o.paidAmount}">↩ Hoàn tiền</button>` : ''}
+          ${(o.payStatus === 'paid' && ['queued', 'needs_attention', 'cancelled', 'resolved'].includes(o.status)) || (o.payStatus === 'unpaid' && o.paidAmount > 0 && ['awaiting_payment', 'cancelled'].includes(o.status)) ? `<button class="btn ghost sm" data-a="refund" data-id="${o.id}" data-p="${o.paidAmount}" data-live="${['awaiting_payment', 'queued', 'needs_attention'].includes(o.status) ? 1 : 0}">↩ Hoàn tiền</button>` : ''}
           ${['awaiting_payment', 'queued', 'running', 'awaiting_review', 'needs_attention'].includes(o.status) ? `<button class="btn ghost sm" data-a="cancel" data-id="${o.id}">Huỷ</button>` : ''}
           ${o.evidenceFile ? `<button class="btn ghost sm" data-a="ev" data-id="${o.id}">Ảnh</button>` : ''}</div>
         <div class="d">${esc(what)}${res ? '<br>' + esc(res) : ''}${o.errorReason ? '<br>⚠ ' + esc(o.errorReason) : ''}</div>
@@ -82,12 +122,12 @@
       if (a === 'cancel' && !confirm('Huỷ đơn ' + id + '?')) return;
       let body = {};
       if (a === 'retry' && b.dataset.k === 'register') {
-        const pw = prompt(b.dataset.pw === '1' ? 'Mật khẩu còn trong RAM. Nhập mật khẩu mới nếu muốn đổi (để trống = dùng mật khẩu cũ):' : 'Nhập mật khẩu Edusoft của khách để chạy lại:');
+        const pw = prompt(b.dataset.pw === '1' ? 'Máy còn giữ mật khẩu của khách (RAM hoặc két mã hoá). Nhập mật khẩu mới nếu muốn đổi (để trống = dùng mật khẩu đang giữ):' : 'Nhập mật khẩu Edusoft của khách để chạy lại:');
         if (pw === null) return; if (pw) body.password = pw;
       }
       if (a === 'resolve') body.note = prompt('Ghi chú (không bắt buộc):') || '';
       if (a === 'paid') { const v = prompt('Số tiền đã nhận (đ):', b.dataset.p || '0'); if (v === null) return; body.amount = Number(v.replace(/\D/g, '')) || 0; body.method = prompt('Hình thức (Chuyển khoản / Tiền mặt / MoMo):', 'Chuyển khoản') || 'Chuyển khoản'; }
-      if (a === 'refund') { const v = prompt('Số tiền hoàn (đ):', b.dataset.p || '0'); if (v === null) return; body.amount = Number(v.replace(/\D/g, '')) || 0; body.note = prompt('Lý do hoàn:', 'Không đăng ký được') || ''; if (!confirm(`Ghi hoàn ${money(body.amount)} cho đơn ${id}?`)) return; }
+      if (a === 'refund') { const v = prompt('Số tiền hoàn (đ):', b.dataset.p || '0'); if (v === null) return; body.amount = Number(v.replace(/\D/g, '')) || 0; body.note = prompt('Lý do hoàn:', 'Không đăng ký được') || ''; if (!confirm(`Ghi hoàn ${money(body.amount)} cho đơn ${id}?` + (b.dataset.live === '1' ? '\nĐơn chưa chạy xong sẽ bị HUỶ (máy không đăng ký nữa) và mật khẩu bị xoá.' : ''))) return; }
       await api(`/api/orders/${id}/${a}`, body);
       loadOrders();
     } catch (err) { alert(err.message); }
@@ -137,7 +177,29 @@
   };
 
   // ---------- danh sách lớp
-  async function loadCat() { const { catalog: c } = await api('/api/catalog'); $('#catNow').textContent = c ? `Đang có: ${c.label} · ${c.courses} môn · ${c.classes} lớp · cập nhật ${new Date(c.updatedAt).toLocaleString('vi-VN')}` : 'Chưa có danh sách lớp – khách sẽ phải tự dán bảng lớp.'; if (c && !$('#cLabel').value) $('#cLabel').value = c.label; }
+  async function loadCat() { loadMissing(); renderCollect(); const { catalog: c } = await api('/api/catalog'); $('#catNow').textContent = c ? `Đang có: ${c.label} · ${c.courses} môn · ${c.classes} lớp · cập nhật ${new Date(c.updatedAt).toLocaleString('vi-VN')}` : 'Chưa có danh sách lớp – khách sẽ phải tự dán bảng lớp.'; if (c && !$('#cLabel').value) $('#cLabel').value = c.label; }
+  async function loadMissing() { try { const { codes } = await api('/api/catalog/missing'); MISSING = codes; if (!$('#colCodes').value.trim()) $('#colCodes').value = codes.join(' '); } catch {} }
+  let MISSING = [];
+  function renderCollect() {
+    if (!SNAP) return;
+    const rs = SNAP.slots.filter((s) => s.reserved), sel = $('#colSlot'), cur = sel.value;
+    sel.innerHTML = rs.length ? rs.map((s) => `<option value="${Number(s.slotId)}">Slot ${Number(s.slotId)}${s.running ? '' : ' (chưa mở)'}</option>`).join('') : '<option value="">— chưa giữ slot nào —</option>';
+    if (cur && rs.some((s) => String(s.slotId) === cur)) sel.value = cur;
+    const c = SNAP.collect || { state: 'idle' }, busy = c.state === 'queued' || c.state === 'running';
+    $('#colGo').disabled = busy || !rs.length;
+    const m = $('#colMsg');
+    if (c.state === 'idle') return;
+    const t = c.state === 'running' && c.waitingLogin ? '⏳ ' + (c.note || '') : c.state === 'queued' ? 'Đang chờ slot…' : c.state === 'running' ? `Đang lấy: ${c.done}/${c.total} môn…` : c.state === 'done' ? `Xong: lấy ${c.total - c.missing.length}/${c.total} môn.` + (c.missing.length ? ' Không có lớp: ' + c.missing.join(', ') : '') : 'Lỗi: ' + (c.error || '');
+    msg(m, t, c.state === 'error' ? 'err' : c.state === 'done' ? 'ok' : '');
+    if (c.state === 'done' && c.jobId !== LAST_DONE) { LAST_DONE = c.jobId; loadCat(); }
+  }
+  let LAST_DONE = null;
+  $('#colFill').onclick = () => { $('#colCodes').value = MISSING.join(' '); };
+  $('#colGo').onclick = async () => {
+    const m = $('#colMsg');
+    try { const codes = $('#colCodes').value.toUpperCase().split(/[\s,;]+/).filter(Boolean); await api('/api/catalog/collect', { codes, slotId: Number($('#colSlot').value) }); msg(m, 'Đã giao việc cho slot.', 'ok'); }
+    catch (err) { msg(m, err.message, 'err'); }
+  };
   $('#catForm').onsubmit = async (e) => {
     e.preventDefault(); const m = $('#cMsg');
     try { const r = await api('/api/catalog', { label: $('#cLabel').value || 'Học kỳ', rawTable: $('#cTable').value, merge: $('#cMerge').checked }); msg(m, `Đã cập nhật: ${r.courses} môn (${r.classes} lớp vừa đọc).` + (r.errors.length ? ' ⚠ ' + r.errors.slice(0, 3).join(' · ') : ''), 'ok'); $('#cTable').value = ''; loadCat(); }
@@ -153,6 +215,7 @@
     $('#fStagger').value = c.staggerMs; $('#fPre').value = Math.round(c.preArmMs / 60000); $('#fTo').value = Math.round(c.orderTimeoutMs / 60000); $('#fSto').value = Math.round(c.surveyTimeoutMs / 60000);
     $('#fRate').value = c.maxOrdersPerHourPerIp; $('#fHold').checked = c.holdSlotOnError; $('#fRestart').checked = c.autoRestartSlots;
     $('#fPriceReg').value = c.priceRegister; $('#fPriceSvy').value = c.priceSurvey; $('#fBank').value = c.bankBin; $('#fAcc').value = c.bankAccount; $('#fHolder').value = c.bankHolder;
+    $('#fPerCourse').value = c.pricePerCourse; $('#fPerImprove').value = c.pricePerImprove; $('#fDailyCap').value = c.dailyCap; $('#fCartExp').value = c.cartPayExpireMin; $('#fCtdtRead').checked = c.ctdtReadEnabled; $('#fPrecheck').checked = c.precheckEnabled;
     $('#fPayExp').value = c.payExpireMin; $('#fKeepPw').value = c.keepPasswordOnErrorMin; $('#fTsKey').value = c.turnstileSiteKey; $('#fTsSecret').value = ''; $('#fTsSecret').placeholder = c.turnstileSecretSet ? '•••••• đã lưu – để trống = giữ nguyên' : 'chưa có';
     $('#fTsClear').checked = false; $('#fHook').value = ''; $('#fHook').placeholder = c.payWebhookSecretSet ? '•••••• đã lưu – để trống = giữ nguyên' : 'chưa bật'; $('#fHookClear').checked = false; $('#fBanN').value = c.banAfterFails; $('#fBanMin').value = c.banMinutes; $('#fReqCf').checked = c.requireCloudflare;
   }
@@ -164,7 +227,8 @@
         preArmMs: Number($('#fPre').value) * 60000, orderTimeoutMs: Number($('#fTo').value) * 60000, surveyTimeoutMs: Number($('#fSto').value) * 60000, maxOrdersPerHourPerIp: Number($('#fRate').value),
         holdSlotOnError: $('#fHold').checked, autoRestartSlots: $('#fRestart').checked, priceRegister: Number($('#fPriceReg').value) || 0, priceSurvey: Number($('#fPriceSvy').value) || 0,
         bankBin: $('#fBank').value, bankLabel: bank && bank.value ? bank.textContent.replace(/\s*\(\d+\)$/, '') : '', bankAccount: $('#fAcc').value.trim(), bankHolder: $('#fHolder').value.trim().toUpperCase(),
-        payExpireMin: Number($('#fPayExp').value) || 360, keepPasswordOnErrorMin: Number($('#fKeepPw').value) || 0, turnstileSiteKey: $('#fTsKey').value.trim(), turnstileSecret: $('#fTsSecret').value.trim(),
+        pricePerCourse: Number($('#fPerCourse').value) || 0, pricePerImprove: Number($('#fPerImprove').value) || 0, dailyCap: Number($('#fDailyCap').value) || 25, cartPayExpireMin: Number($('#fCartExp').value) || 30,
+        ctdtReadEnabled: $('#fCtdtRead').checked, precheckEnabled: $('#fPrecheck').checked, payExpireMin: Number($('#fPayExp').value) || 360, keepPasswordOnErrorMin: Number($('#fKeepPw').value) || 0, turnstileSiteKey: $('#fTsKey').value.trim(), turnstileSecret: $('#fTsSecret').value.trim(),
         clearTurnstileSecret: $('#fTsClear').checked, payWebhookSecret: $('#fHook').value.trim(), clearPayWebhookSecret: $('#fHookClear').checked, banAfterFails: Number($('#fBanN').value) || 12, banMinutes: Number($('#fBanMin').value) || 60, requireCloudflare: $('#fReqCf').checked }, 'PATCH');
       msg(m, 'Đã lưu.', 'ok'); loadCfg();
     } catch (err) { msg(m, err.message, 'err'); }

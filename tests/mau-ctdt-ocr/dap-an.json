@@ -1,0 +1,827 @@
+{
+ "ghi_chu": "CTĐT BỊA (sinh viên không có thật) – chữ OCR giả có lỗi OCR điển hình, sinh từ một bộ sinh ngẫu nhiên có hạt giống cố định.",
+ "anh": {
+  "ctdt-gia-anh1.txt": [
+   {
+    "code": "EN008IU",
+    "tc": 2,
+    "year": 2025,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "MA001IU",
+    "tc": 4,
+    "year": 2025,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "PH013IU",
+    "tc": 2,
+    "year": 2025,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "PH014IU",
+    "tc": 2,
+    "year": 2025,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IT064IU",
+    "tc": 3,
+    "year": 2025,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "PE021IU",
+    "tc": 3,
+    "year": 2025,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "PT001IU",
+    "tc": 3,
+    "year": 2025,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "EN007IU",
+    "tc": 2,
+    "year": 2025,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "MA003IU",
+    "tc": 4,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "PE015IU",
+    "tc": 3,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "PT002IU",
+    "tc": 3,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "EN011IU",
+    "tc": 2,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "EN012IU",
+    "tc": 2,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "CH011IU",
+    "tc": 3,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "PE016IU",
+    "tc": 2,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "MA027IU",
+    "tc": 2,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "IS019IU",
+    "tc": 3,
+    "year": 2025,
+    "term": 2,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "MP001IU",
+    "tc": 0,
+    "year": 2025,
+    "term": 3,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "BA005IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS103IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "IS055IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "IS112IU",
+    "tc": 4,
+    "year": 2026,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "IS056IU",
+    "tc": 1,
+    "year": 2026,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "IS020IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "PE017IU",
+    "tc": 2,
+    "year": 2026,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "PE018IU",
+    "tc": 2,
+    "year": 2026,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS057IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "IS074IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS115IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "PE022IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS058IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS085IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "0101",
+    "done": false
+   }
+  ],
+  "ctdt-gia-anh2.txt": [
+   {
+    "code": "PE022IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS058IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS085IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "0101",
+    "done": false
+   },
+   {
+    "code": "IS086IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 2,
+    "group": "0101",
+    "done": true
+   },
+   {
+    "code": "IS088IU",
+    "tc": 3,
+    "year": 2026,
+    "term": 3,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS113IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 1,
+    "group": "0101",
+    "done": true
+   },
+   {
+    "code": "IS091IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 1,
+    "group": "",
+    "done": true
+   },
+   {
+    "code": "IS035IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 1,
+    "group": "0101",
+    "done": false
+   },
+   {
+    "code": "IS110IU",
+    "tc": 2,
+    "year": 2027,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS109IU",
+    "tc": 2,
+    "year": 2027,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS105IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS023IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS031IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 1,
+    "group": "0101",
+    "done": false
+   },
+   {
+    "code": "PE019IU",
+    "tc": 2,
+    "year": 2027,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS082IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 2,
+    "group": "0202",
+    "done": false
+   },
+   {
+    "code": "IS066IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 2,
+    "group": "0202",
+    "done": false
+   },
+   {
+    "code": "IS114IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 2,
+    "group": "0202",
+    "done": false
+   },
+   {
+    "code": "IS078IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS106IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 2,
+    "group": "0202",
+    "done": false
+   },
+   {
+    "code": "IS072IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 2,
+    "group": "0202",
+    "done": false
+   },
+   {
+    "code": "IS027IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS065IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 2,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS070IU",
+    "tc": 3,
+    "year": 2027,
+    "term": 3,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "IS041IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": false
+   },
+   {
+    "code": "IS033IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": false
+   },
+   {
+    "code": "IS100IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": true
+   },
+   {
+    "code": "IS062IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": false
+   },
+   {
+    "code": "IS107IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": false
+   },
+   {
+    "code": "IS092IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": false
+   },
+   {
+    "code": "IS045IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": true
+   },
+   {
+    "code": "IS063IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": false
+   },
+   {
+    "code": "IS025IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "0303",
+    "done": false
+   },
+   {
+    "code": "IS067IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "MAFE207IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IS095IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0404",
+    "done": false
+   }
+  ],
+  "ctdt-gia-anh3.txt": [
+   {
+    "code": "IS067IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 1,
+    "group": "",
+    "done": false
+   },
+   {
+    "code": "MAFE207IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IS095IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0404",
+    "done": false
+   },
+   {
+    "code": "BA123IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IS083IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "MAFE215IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IT007UN",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA032IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA197IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "MAFE402IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "PH047IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IS099IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0404",
+    "done": false
+   },
+   {
+    "code": "IT120IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "ENEE2001IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "MAFE308IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "ENEE2008IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA156IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA119IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "MAFE105IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA117IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "MAFE209IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA118IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA130IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": true
+   },
+   {
+    "code": "PH027IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "CHE2041IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IS026IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IS093IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA115IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "EE049IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IS096IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0404",
+    "done": false
+   },
+   {
+    "code": "CE505IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BA003IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": true
+   },
+   {
+    "code": "IT151IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "BM033IU",
+    "tc": 3,
+    "year": 2028,
+    "term": 2,
+    "group": "0505",
+    "done": false
+   },
+   {
+    "code": "IS071IU",
+    "tc": 10,
+    "year": 2029,
+    "term": 1,
+    "group": "",
+    "done": false
+   }
+  ]
+ }
+}

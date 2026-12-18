@@ -1,0 +1,76 @@
+‘] XEM CHUONG TRINH DAO TAO KHOI LOP Hocky2-N3mhoc 2026-2027 00
+Nganh: Ky thuat He thong Cong nghiep (thu)       v
+
+| Sit Ma mon noe        en mon Noe      BO Te   a> 1 CHE    Nom Hocky Bs tucion Ba hoc |
+1   —‘ENOO8IU   Listening AE1 (thu)   20   2025   1   enoq8Iu
+2   MAO01IU   Calculus 1 (thu)   4   0   2025   1   Xx
+3 . PH013I1U . Physics 1 (thu) . 2 . 0 . 2025 . 1 . x
+   4   PHO14IU   Physics 2 (thu)   2   0   2025   1
+5, . IT064IU . Introduction to Computing (thu) . 3 . 0 . 2025 . 1 . xX
+ . 6 . PEO2lIU . General Law (thu) . 3 . 0 . 2025 . 1
+7 . PTOO1IU . Physical Training 1 (thu) . 3 . o . 2025 . 1
+8 . ENQ07IU . Writing AE1 (thu) . 2 . 0 . 2025 . 1 . X
+9   MAO0O3IU   Calculus 2 (thu)   4   0   2025   2   x
+10   PED15IU   Philosophy (thu)   3   0   2025   2   X
+11   PT0O2IU   Physical Training 2 (thu)   30   2025   2   X
+ | 12 | ENO11IU | Writing AE2 (thu) | 2 | 0 | 2025 | 2 | EN011IU
+13 . ENO12IU . Speaking AE2 (thu) . 2 . 0 . 2025 . 2
+14 . CH011IU . Chemistry for Engineers (thu) . 3 . 0 . 2025 . 2
+15   PED16IU   Political Economics (thu)   2   0   2025   2
+16 . MAO271U . Applied Linear Algebra (thu) . 2 . i) . 20252 . X
+17 . IS019IU . Production Management (thu) . 3 . 0 . 20252 . X
+18 . MPOQ1IU . Military Education (thu) . 0 . 0 . 2025 . 3 . x
+19   «BAQ0D5IU   Financial Accounting (thu)   3   o   2026   1
+   20   |S103IU   Deterministic Models in OR (thu)   3   i)   2026   1   x
+21 . ISDSSIU . Principles of Logistics (thu) . 3 . 0 . 2026 . 1 . X
+   22   —‘lS112IU   Engineering Probability & Statistics (thu)   4   a   2026   1   Xx
+23   I$056IU   Introduction to Logistics (thu)   10   2026   1   X
+24 . ISO2OIU . Engineering Economy (thu) . 3 . 0 . 2026 . 1
+25   PE0171U   Scientific Socialism (thu)   2   0   20261   x
+26s   PEO18IU   History of the Party (thu)   2   0   2026   2
+   27   ISO57IU   Warehouse Engineering (thu)   3   0   2026   2   xX
+28   ISO74IU   Import-Export Management (thu)   3   0   2026   2
+ | 29 | IS115I1U | Computing for Engineers (thu) | 3 | 0 | 2026 | 2 | Xx
+30   PE022IU   Engineering Ethics (thu)   3   0   2026   2
+   31   ISO58IU   Time Series & Forecasting (thu)   3   0   2026   2
+32 . IS08SIU . Facility Layout (thu) . 3 . 0 . 2026 . 2 . 0101
+
+I .. |   --------   lo.   eo        |   -   |.     [ i... |   -   |
+‘] XEM CHUONG TRINH DAO TAO KHOI LOP Hocky2-N3mhoc 2026-2027 00
+Nganh: Ky thuat He thong Cong nghiep (thu)       v
+
+| Sit Ma mon noe        en mon Noe      BO Te   a> 1 CHE    Nom Hocky Bs tucion Ba hoc |
+1 . EN008IU . Listening AE1 (thu) . 2 . 0 . 2025 . 1 . EN0O8IU
+2   MA001IU   Calculus 1 (thu)   4   o   2025   1   X
+   3   PHQ13IU   Physics 1 (thu)   2   a   2025   1   X
+4 | PH014IU | Physics 2 (thu) | 2 | a | 2025 | 1
+   5   1T064IU   Introduction to Computing (thu)   3   0   2025   1   X
+   6   PE021IU   General Law (thu)   3   0   2025   1
+7   PT001IU   Physical Training 1 (thu)   3   0   2025   1
+8   en007Iu   Writing AE1 (thu)   2   0   2025   1   X
+9   MA003IU   Calculus 2 (thu)   4   0   2025   2   X
+ | 10 | PEQl51U | Philosophy (thu) | 3 | 0 | 2025 | 2 | X
+11   PTO02IU   Physical Training 2 (thu)   3   0   2025   2   Xx
+12 | EN0l1IU | Writing AE2 (thu) | 2 | a | 2025 | 2 | EN011IU
+13   ENO12IU   Speaking AE2 (thu)   2   0   2025   2
+14   CH011IU   Chemistry for Engineers (thu)   3   a   2025   2
+15 | PEO16IU | Political Economics (thu) | 2 | 0 | 2025 | 2
+16   MA027IU   Applied Linear Algebra (thu)   2   0   2025   2   Xx
+ | 17 | —sIS019IU | Production Management (thu) | 3 | 0 | 2025 | 2 | X
+18   MP001IU   Military Education (thu)   0   0   2025   3   xX
+19 . _—BAQO5IU . Financial Accounting (thu) . 3 . 0 . 2026 . 1
+ . 20 . IS1O3IU . Deterministic Models in OR (thu) . 3 . 0 . 2026 . 1 . Xx
+21 . IS055IU . Principles of Logistics (thu) . 3 . 0 . 2026 . 1 . X
+22   IS112IU   Engineering Probability & Statistics (thu)   4   0   2026   1   x
+23 . ISD56IU . Introduction to Logistics (thu) . 1 . 0 . 2026 . 1 . X
+24   ISO2QIU   Engineering Economy (thu)   3   0   2026   1
+25 | PE0171U | Scientific Socialism (thu) | 2 | 0 | 2026 | 1 | Xx
+26 . PE018IU . History of the Party (thu) . 2 . 0 . 2026 . 2
+27   IS0S7IU   Warehouse Engineering (thu)   3   0   2026   2   X
+28 | ISO74IU | Import-Export Management (thu) | 3 | 0 | 2026 | 2
+   29   I$115IU   Computing for Engineers (thu)   3   0   2026   2   xX
+30   PE022IU   Engineering Ethics (thu)   3   i)   2026   2
+31   1SD58IU   Time Series & Forecasting (thu)   3   0   20262
+32   1S08SIU   Facility Layout (thu)   3   0   2026   2   0101
+
+I .. |   --------   lo.   eo        |   -   |.     [ i... |   -   |

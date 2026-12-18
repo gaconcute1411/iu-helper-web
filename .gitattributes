@@ -1,0 +1,2 @@
+# Tệp .cmd của Windows: giữ nguyên CRLF như trong kho (cmd.exe dễ đọc sai nhãn/goto khi chỉ có LF)
+*.cmd -text

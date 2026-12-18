@@ -1,0 +1,27 @@
+[
+  {
+    "case": "it-pe-firefox",
+    "browser": "firefox",
+    "text": "IT134IU \tIT134IU \t Internet of Things \t01\t01\t4\t4\tITIT19CE\t30 \t6 \t *   \t Mon   Sat \t 7   4 \t 4   3 \t LA1.607   L201 \t L.D.Tân   L.D.Tân \t 07/03/2022--15/05/2022   07/02/2022--05/06/2022 \tPE018IU \tPE018IU \t History of Vietnamese Communist Party \t10\t\t2\t2\tITIT19CS1\t75 \t2 \t \t Wed \t 9 \t 2 \t ONLINE \t H.Y.Linh \t 07/02/2022--05/06/2022"
+  },
+  {
+    "case": "bm-firefox",
+    "browser": "firefox",
+    "text": "BM092IU \tBM092IU \t Cell/Tissue - Biomaterial Interaction \t01\t01\t4\t4\tBEBE19IU11\t20 \t20 \t *   \t Tư   Sáu \t 1   1 \t 4   3 \t LA2.413   A2.510 \t H.C.Khon   H.C.Khon \t 27/02/2023--07/05/2023   30/01/2023--28/05/2023 \tBM093IU \tBM093IU \t Tissue Engineering I \t01\t01\t4\t4\tBEBE19IU11\t20 \t20 \t *   *   \t Tư   Tư   Sáu \t 7   7   4 \t 4   4   3 \t LA2.413   LA2.210   A2.510 \t T.N.Thùy   T.N.Thùy   T.N.Thùy \t 27/02/2023--26/03/2023   10/04/2023--07/05/2023   30/01/2023--28/05/2023"
+  },
+  {
+    "case": "it-pe-firefox-gsheet",
+    "browser": "firefox",
+    "text": "IT134IU\tIT134IU\tInternet of Things\t1\t1\t4\t4\tITIT19CE\t30\t9\t*\t\"Mon   Sat\"\t\"7   4\"\t\"4   3\"\t\"LA1.607   L201\"\t\"L.D.Tân   L.D.Tân\"\t\"07/03/2022--15/05/2022   07/02/2022--05/06/2022\"\t PE018IU\tPE018IU\tHistory of Vietnamese Communist Party\t10\t\t2\t2\tITIT19CS1\t75\t3\t\tWed\t9\t2\tONLINE\tH.Y.Linh\t07/02/2022--05/06/2022\t"
+  },
+  {
+    "case": "it-pe-chromium",
+    "browser": "chromium",
+    "text": "IT134IU\tIT134IU\t Internet of Things\t01\t01\t4\t4\tITIT19CE\t30\t6\t *   Mon   Sat 7   4 4   3 LA1.607   L201 L.D.Tân   L.D.Tân 07/03/2022--15/05/2022   07/02/2022--05/06/2022 \tPE018IU\tPE018IU\t History of Vietnamese Communist Party\t10\t\t2\t2\tITIT19CS1\t75\t2\t Wed 9 2 ONLINE H.Y.Linh 07/02/2022--05/06/2022"
+  },
+  {
+    "case": "bm-chromium",
+    "browser": "chromium",
+    "text": "BM092IU\tBM092IU\t Cell/Tissue - Biomaterial Interaction\t01\t01\t4\t4\tBEBE19IU11\t20\t20\t *   Wed   Fri 1   1 4   3 LA2.413   A2.510 H.C.Khon   H.C.Khon 27/02/2023--07/05/2023   30/01/2023--28/05/2023 \tBM093IU\tBM093IU\t Tissue Engineering I\t01\t01\t4\t4\tBEBE19IU11\t20\t20\t *   *   Wed   Wed   Fri 7   7   4 4   4   3 LA2.413   LA2.210   A2.510 T.N.Thùy   T.N.Thùy   T.N.Thùy 27/02/2023--26/03/2023   10/04/2023--07/05/2023   30/01/2023--28/05/2023"
+  }
+]

@@ -2,6 +2,10 @@
 // Kho đơn / mã đơn / danh sách lớp – ghi file JSON nguyên tử trong data\. KHÔNG BAO GIỜ lưu mật khẩu (mật khẩu ở creds.js, chỉ RAM).
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { parsePlanText, hasCredentialAssignment } = require('./parser');
+// Cùng mẫu với IU_CODE_RE trong extension/common.js (tệp đó không xuất biến này; tests/unit_gio.js đối chiếu hai bản).
+const IU_CODE_RE = /^[A-Z]{2,5}\d{3,4}[A-Z]{0,3}$/;
+const validDay = (v) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const [y, m, d] = v.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
+const CART_MAX = 15, CART_KINDS = ['main', 'improve'];
 
 const STATES = ['awaiting_payment', 'queued', 'running', 'awaiting_review', 'done', 'needs_attention', 'resolved', 'cancelled'];
 const PAY = ['unpaid', 'paid', 'free', 'refunded'];
@@ -31,11 +35,13 @@ function defaults() {
   return {
     dashboardPort: 48200, publicPort: 48300, publicEnabled: true,
     staggerMs: 800, orderTimeoutMs: 8 * 60000, surveyTimeoutMs: 15 * 60000, holdSlotOnError: false, preArmMs: 3 * 60000,
-    surveyYear: '', surveySem: '1', siteNote: '', maxOrdersPerHourPerIp: 12,
+    surveyYear: '', surveySem: '1', siteNote: '', maxOrdersPerHourPerIp: 40,
     // tiền (VND)
     priceRegister: 0, priceSurvey: 0, bankBin: '', bankAccount: '', bankHolder: '', bankLabel: '', payExpireMin: 360, keepPasswordOnErrorMin: 120,
     // bảo vệ
-    turnstileSiteKey: '', turnstileSecret: '', requireCloudflare: false, payWebhookSecret: '', banAfterFails: 12, banMinutes: 60, autoRestartSlots: true
+    turnstileSiteKey: '', turnstileSecret: '', requireCloudflare: false, payWebhookSecret: '', banAfterFails: 12, banMinutes: 60, autoRestartSlots: true,
+    // giỏ hàng / đăng ký theo CTĐT
+    pricePerCourse: 0, pricePerImprove: 0, dailyCap: 25, cartPayExpireMin: 30, ctdtReadEnabled: true, precheckEnabled: true
   };
 }
 const CONFIG_KEYS = Object.keys(defaults());
@@ -53,6 +59,9 @@ function validateConfig(c) {
   if (out.bankBin && !/^\d{6}$/.test(out.bankBin)) bad('Mã BIN ngân hàng gồm 6 chữ số (vd 970436).');
   if (out.bankAccount && !/^[0-9A-Za-z]{4,19}$/.test(out.bankAccount)) bad('Số tài khoản chỉ gồm chữ và số (4–19 ký tự).');
   if (out.priceRegister > 50000000 || out.priceSurvey > 50000000) bad('Giá quá lớn.');
+  if (out.pricePerCourse > 50000000 || out.pricePerImprove > 50000000) bad('Giá quá lớn.');
+  if (out.dailyCap < 1 || out.dailyCap > 500) bad('Suất mỗi ngày từ 1 đến 500.');
+  if (out.cartPayExpireMin < 5 || out.cartPayExpireMin > 240) bad('Hạn thanh toán giỏ hàng từ 5 đến 240 phút.');
   if (out.banAfterFails < 3) bad('Ngưỡng tự chặn tối thiểu 3 lần.');
   if (out.payWebhookSecret && out.payWebhookSecret.length < 16) bad('Khoá webhook ngân hàng cần ít nhất 16 ký tự.');
   return out;
@@ -76,15 +85,45 @@ function normalizeOrder(input) {
   const kind = KINDS.includes(input.kind) ? input.kind : bad('Loại đơn không hợp lệ.');
   const base = { kind, studentCode: studentCode(input.studentCode), contact: str(input.contact, 80, { name: 'Liên hệ' }), note: str(input.note, 200, { name: 'Ghi chú' }) };
   if (kind === 'register') {
-    const rawPlanText = typeof input.rawPlanText === 'string' ? input.rawPlanText.slice(0, 20000) : bad('Thiếu danh sách môn.');
-    const { courses, errors } = parsePlanText(rawPlanText);
-    if (errors.length) bad('Danh sách môn có dòng chưa đọc được: ' + errors.slice(0, 3).join(' · '));
-    if (!courses.length) bad('Danh sách môn trống.');
+    let rawPlanText = '', courses, cart = [], regDate = '';
+    if (input.regDate != null && input.regDate !== '') {
+      regDate = typeof input.regDate === 'string' ? input.regDate : '';
+      if (!validDay(regDate)) bad('Ngày đăng ký sai định dạng.');
+    }
+    if (input.cart !== undefined) {
+      // Đơn kiểu giỏ hàng: kế hoạch đã được máy chủ dựng và kiểm (input.parsedPlan), không cần dán danh sách môn.
+      if (!Array.isArray(input.cart) || !input.cart.length) bad('Giỏ hàng trống.');
+      if (input.cart.length > CART_MAX) bad(`Giỏ hàng tối đa ${CART_MAX} môn.`);
+      if (!regDate) bad('Thiếu ngày đăng ký.');
+      const seen = new Set();
+      cart = input.cart.map((it) => {
+        if (!it || typeof it !== 'object') bad('Môn trong giỏ không hợp lệ.');
+        const code = str(it.code, 12, { empty: false, name: 'Mã môn' }).toUpperCase();
+        if (!IU_CODE_RE.test(code)) bad(`Mã môn "${code}" chưa đúng dạng (vd IS103IU).`);
+        if (seen.has(code)) bad(`Môn ${code} bị trùng trong giỏ.`);
+        seen.add(code);
+        const tc = it.tc;
+        if (!Number.isInteger(tc) || tc < 0 || tc > 15) bad(`Số tín chỉ của ${code} không hợp lệ.`);
+        if (!CART_KINDS.includes(it.kind)) bad(`Loại môn của ${code} không hợp lệ.`);
+        return { code, name: str(it.name, 120, { name: 'Tên môn' }), tc, kind: it.kind };
+      });
+      if (!Array.isArray(input.parsedPlan) || input.parsedPlan.length > 40) bad('Kế hoạch đăng ký không hợp lệ.');
+      courses = input.parsedPlan.map((c) => {
+        if (!c || typeof c !== 'object' || typeof c.code !== 'string' || !IU_CODE_RE.test(c.code)) bad('Kế hoạch đăng ký không hợp lệ.');
+        return structuredClone(c);
+      });
+    } else {
+      rawPlanText = typeof input.rawPlanText === 'string' ? input.rawPlanText.slice(0, 20000) : bad('Thiếu danh sách môn.');
+      const parsed = parsePlanText(rawPlanText);
+      if (parsed.errors.length) bad('Danh sách môn có dòng chưa đọc được: ' + parsed.errors.slice(0, 3).join(' · '));
+      if (!parsed.courses.length) bad('Danh sách môn trống.');
+      courses = parsed.courses;
+    }
     const requireClass = str(input.requireClass, 20, { name: 'Lọc mã lớp' }).toUpperCase();
     if (requireClass && !/^[A-Z0-9]+$/.test(requireClass)) bad('Lọc mã lớp chỉ gồm chữ và số.');
     let scheduledAt = input.scheduledAt == null || input.scheduledAt === '' ? null : Number(input.scheduledAt);
     if (scheduledAt !== null && (!Number.isSafeInteger(scheduledAt) || scheduledAt < 0)) bad('Giờ mở cổng không hợp lệ.');
-    return { ...base, rawPlanText, parsedPlan: courses, requireClass, scheduledAt, saveMode: input.saveMode === 'review' ? 'review' : 'auto', autoReplan: input.autoReplan !== false,
+    return { ...base, rawPlanText, parsedPlan: courses, cart, regDate, requireClass, scheduledAt, saveMode: input.saveMode === 'review' ? 'review' : 'auto', autoReplan: input.autoReplan !== false,
       surveyKinds: [], surveyYear: '', surveySem: '' };
   }
   const surveyKinds = Array.isArray(input.surveyKinds) ? [...new Set(input.surveyKinds)].filter((k) => SURVEY_KINDS.includes(k)) : [];
@@ -95,7 +134,7 @@ function normalizeOrder(input) {
     if (!/^\d{4}-\d{4}$/.test(surveyYear)) bad('Năm học dạng 2026-2027.');
     if (!['1', '2', '3'].includes(surveySem)) bad('Học kỳ là 1, 2 hoặc 3.');
   } else { surveyYear = ''; surveySem = ''; }
-  return { ...base, rawPlanText: '', parsedPlan: [], requireClass: '', scheduledAt: null, saveMode: 'auto', autoReplan: false, surveyKinds: order, surveyYear, surveySem };
+  return { ...base, rawPlanText: '', parsedPlan: [], cart: [], regDate: '', requireClass: '', scheduledAt: null, saveMode: 'auto', autoReplan: false, surveyKinds: order, surveyYear, surveySem };
 }
 
 function payFields(p) {
@@ -155,6 +194,8 @@ class OrderStore {
 
     const orders = dbMod.listOrders(this.#db);
     for (const o of orders) {
+      if (o.payStatus === undefined) Object.assign(o, { price: 0, payStatus: 'unpaid', paidAmount: 0, payMethod: '', paidAt: null, payNote: '' });
+      if (o.cart === undefined) Object.assign(o, { cart: [], regDate: '', wrongDate: false, ketUntil: 0 });
       if (!ID.test(o.id) || !STATES.includes(o.status)) throw new Error('orders.json hỏng.');
     }
 
@@ -206,7 +247,7 @@ class OrderStore {
       id, ...base, source: source === 'web' ? 'web' : 'manual', invite, lookupHash: lookupToken ? sha(lookupToken) : '',
       attempt: 1, status: 'queued', slotId: null, needPassword: false, savedCourses: [], missingCourses: [], surveyResult: [], errorReason: '', resolveNote: '',
       evidenceFile: '', logs: [`Tạo đơn (${source === 'web' ? 'web' : 'bảng điều khiển'}).`], createdAt: now, updatedAt: now, finishedAt: null,
-      price: 0, payStatus: 'unpaid', paidAmount: 0, payMethod: '', paidAt: null, payNote: '',
+      price: 0, payStatus: 'unpaid', paidAmount: 0, payMethod: '', paidAt: null, payNote: '', wrongDate: false, ketUntil: 0,
     };
     if (pay) Object.assign(order, payFields(pay));
     if (startStatus === 'awaiting_payment') order.status = 'awaiting_payment';
@@ -238,6 +279,13 @@ class OrderStore {
     }
     return structuredClone(dbMod.updateOrder(this.#db, id, o));
   }
+  // Suất đã dùng của một ngày: đơn đã trả/miễn phí (chưa huỷ) + đơn đang chờ trả tiền (bộ điều phối huỷ đơn quá hạn;
+  // đơn đã nhận một phần tiền không tự huỷ nên vẫn giữ suất). Dùng chung cho thanh toán, đổi ngày, báo giá và tiền về muộn.
+  slotsUsed(regDate, exceptId = '') {
+    return dbMod.listOrders(this.#db).filter((o) => o.regDate === regDate && o.id !== exceptId && o.status !== 'cancelled' && (o.payStatus === 'paid' || o.payStatus === 'free' || o.status === 'awaiting_payment')).length;
+  }
+  // Số đơn đã trả tiền (hoặc miễn phí) còn hiệu lực cho một ngày đăng ký – dùng giữ suất mỗi ngày.
+  countPaidForDate(regDate) { return dbMod.listOrders(this.#db).filter((o) => o.regDate === regDate && (o.payStatus === 'paid' || o.payStatus === 'free') && o.status !== 'cancelled').length; }
   evidencePath(id, attempt) { if (!ID.test(id)) bad(); return path.join(this.dataDir, 'evidence', `${id}-${attempt}.png`); }
   // ---- mã đơn
   listInvites() { return structuredClone(dbMod.listInvites(this.#db)); }
@@ -313,6 +361,8 @@ class OrderStore {
   listBankTx() { return structuredClone(dbMod.listBankTx(this.#db)); }
   // ---- danh sách lớp
   getCatalog() { return structuredClone(this.#catalog); }
+  // Các mã môn đã có ít nhất một lớp trong danh sách lớp (không sao chép cả danh sách)
+  classCodes() { const p = (this.#catalog && this.#catalog.pool) || {}; return new Set(Object.keys(p).filter((c) => Array.isArray(p[c]) && p[c].length > 0)); }
   setCatalog(label, pool) { this.#catalog = { label: str(label, 60, { name: 'Tên học kỳ' }), updatedAt: Date.now(), pool }; atomic(this.#f('catalog.json'), this.#catalog); return this.getCatalog(); }
 }
-module.exports = { OrderStore, InputError, TERMINAL, SURVEY_KINDS, STATES, PAY, sha };
+module.exports = { OrderStore, InputError, TERMINAL, SURVEY_KINDS, STATES, PAY, sha, IU_CODE_RE, CART_MAX };

@@ -12,6 +12,16 @@ jobs:
         with:
           node-version: 22
       - name: Kiem tra cu phap
-        run: for f in app/*.js app/web/web.js app/public/app.js extension/*.js tests/*.js; do node --check "$f"; done
+        run: for f in app/*.js app/web/web.js app/web/ocr-ctdt.js app/public/app.js extension/*.js tests/*.js; do node --check "$f"; done
       - name: Kiem thu khong can Chrome
         run: node tests/unit_app.js && node tests/unit_db.js
+      - name: Kiem thu duong ham Cloudflare (cloudflared gia)
+        run: node tests/unit_tunnel.js
+      - name: Kiem thu gioi han toc do + chiu tai
+        run: node tests/unit_chiu_tai.js
+      - name: Kiem thu ngay dang ky, gio hang, ket mat khau, doc bang lop
+        run: for t in unit_gio unit_cart unit_ket unit_iugen; do node tests/$t.js || exit 1; done
+      - name: Kiem thu dieu phoi, API web khach, bang dieu khien
+        run: for t in unit_dieu_phoi unit_gio_api unit_bang_dieu_khien; do node tests/$t.js || exit 1; done
+      - name: Kiem thu doc anh CTDT (OCR, chu mau tu soan)
+        run: node tests/unit_ocr_ctdt.js

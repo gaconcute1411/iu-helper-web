@@ -16,6 +16,8 @@
   <div class="stats" id="stats"></div>
   <button class="ico" id="theme" title="Đổi sáng/tối">☾</button>
 </header>
+<div class="banner red" id="ketBanner" role="alert" hidden></div>
+<div class="banner red" id="cartBanner" role="alert" hidden></div>
 <nav class="tabs">
   <button class="tab on" data-tab="run">▶ Chạy</button>
   <button class="tab" data-tab="money">💰 Dòng tiền</button>
@@ -32,9 +34,12 @@
     <button class="btn pri" id="startAll">▶ Mở 5 slot Chrome</button>
     <button class="btn ghost" id="stopAll">Tắt các slot</button>
     <button class="btn ghost" id="pause">Tạm dừng hàng đợi</button>
+    <button class="btn ghost" id="rerunWrong" hidden></button>
     <span class="muted sm" id="pauseInfo"></span>
   </div>
   <div class="slots" id="slots"></div>
+  <div class="banner red nocls" id="noClassWarn" role="alert" hidden></div>
+  <div class="card days" id="daysCard" hidden><div class="h2">📅 Các ngày có đơn</div><div id="days"></div></div>
   <div class="otabs" id="otabs">
     <button class="on" data-f="active">Đang chờ / chạy</button>
     <button data-f="awaiting_payment">Chờ thanh toán</button>
@@ -145,6 +150,14 @@
 </section>
 
 <section class="pane" id="pane-cat">
+  <div class="card" id="collectCard" style="margin-bottom:12px">
+    <div class="h2">⬇ Lấy danh sách lớp tự động từ Edusoft</div>
+    <ol class="guide"><li>Ở tab <b>Chạy</b>, bấm <b>Giữ slot cho chủ</b> trên một slot rồi mở slot đó.</li><li>Tự đăng nhập Edusoft <b>bằng tài khoản của bạn</b> trong cửa sổ slot (slot giữ không nhận việc của khách).</li><li>Quay lại đây, bấm <b>Lấy danh sách lớp</b>.</li></ol>
+    <div class="f2"><label>Slot giữ cho chủ<select id="colSlot"></select></label><div class="row" style="margin-top:22px"><button class="btn ghost" type="button" id="colFill">Điền các môn còn thiếu</button></div></div>
+    <label>Mã môn cần lấy lớp (cách nhau bằng dấu cách hoặc xuống dòng)<textarea id="colCodes" rows="3" spellcheck="false" placeholder="IS103IU IT069IU"></textarea></label>
+    <button class="btn pri wide" type="button" id="colGo">Lấy danh sách lớp</button>
+    <div class="msg" id="colMsg"></div>
+  </div>
   <form class="card" id="catForm">
     <div class="h2">🗓 Danh sách lớp cho web xếp lịch</div>
     <div class="hint" id="catNow"></div>
@@ -168,6 +181,11 @@
       <label>Số đơn tối đa / giờ / IP<input id="fRate" type="number" min="1"></label>
       <label class="chk"><input type="checkbox" id="fHold"> Đơn lỗi thì giữ cửa sổ Chrome để tôi xem</label>
       <label class="chk"><input type="checkbox" id="fRestart"> Slot Chrome sập thì tự mở lại (tối đa 3 lần / 10 phút)</label>
+      <div class="h2 sep">🛒 Đăng ký theo CTĐT (giỏ hàng)</div>
+      <div class="f2"><label>Giá mỗi môn (đ)<input id="fPerCourse" type="number" min="0" step="1000"></label><label>Giá mỗi môn cải thiện (đ)<input id="fPerImprove" type="number" min="0" step="1000"></label></div>
+      <div class="f2"><label>Suất mỗi ngày (đơn đã trả tiền)<input id="fDailyCap" type="number" min="1" max="500"></label><label>Hạn thanh toán giỏ hàng (phút)<input id="fCartExp" type="number" min="5" max="240"></label></div>
+      <label class="chk"><input type="checkbox" id="fCtdtRead"> Cho khách để máy chủ đọc CTĐT hộ <span class="muted sm">(tắt = khách vẫn đặt được bằng cách gửi ảnh chụp CTĐT, máy khách tự quét chữ)</span></label>
+      <label class="chk"><input type="checkbox" id="fPrecheck"> Kiểm tra mật khẩu lúc 20:00 hôm trước ngày đăng ký</label>
       <div class="h2 sep">💰 Giá & thanh toán VietQR</div>
       <div class="f2"><label>Giá đơn đăng ký (đ)<input id="fPriceReg" type="number" min="0" step="1000"></label><label>Giá khảo sát / MSSV (đ)<input id="fPriceSvy" type="number" min="0" step="1000"></label></div>
       <div class="f2"><label>Ngân hàng<select id="fBank"><option value="">— chưa chọn (khách phải có mã đơn) —</option></select></label><label>Số tài khoản<input id="fAcc" maxlength="19" autocomplete="off"></label></div>
