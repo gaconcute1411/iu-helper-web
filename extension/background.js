@@ -2,8 +2,9 @@
 importScripts("common.js", "roadmap.js");
 const DK_URL = "https://edusoftweb.hcmiu.edu.vn/Default.aspx?page=dkmonhoc";
 
-async function arm(mode, codes, only) {
-  const settings = Object.assign({}, IU_DEFAULT_SETTINGS, (await chrome.storage.local.get("eds_settings")).eds_settings || {});
+async function arm(mode, codes, only, over) {
+  // over: cài đặt chỉ cho lần chạy này (vd collectGapMs của slot lấy lớp), không ghi vào eds_settings
+  const settings = Object.assign({}, IU_DEFAULT_SETTINGS, (await chrome.storage.local.get("eds_settings")).eds_settings || {}, over || {});
   const regSet = iuRegisteredSet((await chrome.storage.local.get("eds_registered")).eds_registered);
   // Môn đã lưu trên Edusoft thì không đăng ký lại (Edusoft là sự thật cuối cùng)
   const plan = (settings.plan || []).filter((c) => c.options && c.options.length && !(mode === "register" && regSet.has(c.code)));
@@ -11,7 +12,7 @@ async function arm(mode, codes, only) {
   if (mode === "collect") list = only ? [...new Set(codes || [])] : [...new Set([...(codes || []), ...list])];
   if (!list.length) return { ok: false, error: mode === "register" && (settings.plan || []).length ? "Mọi môn trong kế hoạch đã đăng ký xong trên Edusoft." : "Chưa có môn nào." };
   const run = {
-    mode, active: true, phase: "course", idx: 0, optIdx: 0, settings,
+    mode, active: true, phase: "course", idx: 0, optIdx: 0, settings, startedAt: Date.now(),
     planList: mode === "register" ? plan : list.map((code) => ({ code, options: [] })),
     plan: Object.fromEntries(plan.map((p) => [p.code, p])), chosen: {}, skipped: {}, pool: {}, navigated: false,
     failed: {}, replans: {}, pool0: mode === "register" ? (await chrome.storage.local.get("eds_pool")).eds_pool || null : null,
@@ -302,13 +303,67 @@ async function slotDispatchSurvey(payload = {}) {
   else await chrome.tabs.create({ url, active: true });
   return { ok: true };
 }
+// Mở (hoặc dùng lại) tab Edusoft ở url; tab không bị Chrome đóng băng.
+async function slotOpenEdusoft(url) {
+  const tabs = await chrome.tabs.query({ url: "https://edusoftweb.hcmiu.edu.vn/*" });
+  const tab = tabs.length ? await chrome.tabs.update(tabs[0].id, { url, active: true }) : await chrome.tabs.create({ url, active: true });
+  try { await chrome.tabs.update(tab.id, { autoDiscardable: false }); } catch (e) {}
+  return tab;
+}
+const SLOT_CODE_RE = /^[A-Z]{2,5}\d{3,4}[A-Z]{0,3}$/;
+// Đọc CTĐT của khách: mật khẩu chỉ vào bộ nhớ phiên, tự đăng nhập (generalLogin) rồi chuyển sang trang Xem CTĐT (eds_goto);
+// edusoft.js tự đọc bảng (passiveCapture → eds_ctdt). Sai mật khẩu: generalLogin dừng sau 1 lần (eds_login.failed).
+async function slotReadCtdt(payload = {}) {
+  const cred = payload.cred || null;
+  if (!cred || !cred.user || !cred.pass) return { ok: false, error: "Thiếu MSSV hoặc mật khẩu." };
+  const { eds_run: cur } = await chrome.storage.local.get("eds_run");
+  if (cur && cur.active) return { ok: false, error: "Slot đang chạy việc khác – cần làm sạch slot trước." };
+  const at = Date.now();
+  await chrome.storage.local.remove(["eds_ctdt", "eds_font", "iu_vault"]);     // CTĐT cũ không được tính là vừa đọc
+  await chrome.storage.session.set({ iu_cred: { user: String(cred.user), pass: String(cred.pass), at } });
+  await chrome.storage.local.set({ eds_goto: { url: EDU + "Default.aspx?page=ctdtkhoisv", until: at + 300000 }, eds_login: {}, slot_ctdt: { at } });
+  await slotOpenEdusoft(EDU + "Default.aspx?page=dangnhap");
+  return { ok: true, at };
+}
+// Kiểm tra mật khẩu tối hôm trước: CHỈ đăng nhập (generalLogin) rồi dừng – không mở trang đăng ký/CTĐT, không lọc, không lưu gì.
+// Kết quả: eds_login.failed (sai mật khẩu, generalLogin dừng sau 1 lần) hoặc eds_login.lastOk (vào được). Orchestrator reset slot sau đó.
+async function slotCheckLogin(payload = {}) {
+  const cred = payload.cred || null;
+  if (!cred || !cred.user || !cred.pass) return { ok: false, error: "Thiếu MSSV hoặc mật khẩu." };
+  const { eds_run: cur } = await chrome.storage.local.get("eds_run");
+  if (cur && cur.active) return { ok: false, error: "Slot đang chạy việc khác – cần làm sạch slot trước." };
+  const at = Date.now();
+  await chrome.storage.local.remove(["eds_goto", "eds_ctdt", "eds_font", "iu_vault", "slot_ctdt"]);
+  await chrome.storage.session.set({ iu_cred: { user: String(cred.user), pass: String(cred.pass), at } });
+  await chrome.storage.local.set({ eds_login: {}, slot_login: { at } });
+  await slotOpenEdusoft(EDU + "Default.aspx?page=dangnhap");
+  return { ok: true, at };
+}
+// Lấy danh sách lớp của kỳ (slot đã đăng nhập sẵn tài khoản chủ dự án): chế độ collect của IU Helper, chỉ đọc,
+// lọc từng mã cách nhau gapMs (4–6 giây, mặc định 5 giây – edusoft.js giữ giãn cách).
+async function slotCollect(payload = {}) {
+  const codes = [...new Set((Array.isArray(payload.codes) ? payload.codes : []).map((c) => String(c || "").trim().toUpperCase()).filter((c) => SLOT_CODE_RE.test(c)))];
+  if (!codes.length) return { ok: false, error: "Chưa có mã môn hợp lệ nào để lấy lớp." };
+  const { eds_run: cur } = await chrome.storage.local.get("eds_run");
+  if (cur && cur.active && cur.mode !== "collect") return { ok: false, error: "Slot đang chạy đơn đăng ký – không lấy lớp được." };
+  const gapMs = Math.min(6000, Math.max(4000, Number(payload.gapMs) || 5000)), at = Date.now();   // giữ trong 4–6 giây
+  await chrome.storage.local.set({ slot_collect: { at, codes, gapMs } });
+  const r = await arm("collect", codes, true, { collectGapMs: gapMs });
+  return r && r.ok ? { ok: true, at, codes, gapMs } : (r || { ok: false, error: "Không bắt đầu lấy lớp được." });
+}
 async function slotStatus() {
-  const g = await chrome.storage.local.get(["eds_run", "iu_blackbox", "eds_registered", "eds_settings", "autoSurvey"]);
+  const g = await chrome.storage.local.get(["eds_run", "iu_blackbox", "eds_registered", "eds_settings", "autoSurvey",
+    "eds_ctdt", "eds_font", "eds_login", "eds_pool", "slot_ctdt", "slot_collect", "slot_login"]);
   const sess = await chrome.storage.session.get("iu_cred").catch(() => ({}));
   const alarm = await chrome.alarms.get("iu-register").catch(() => null);
+  const ct = g.eds_ctdt || null;
   return {
     run: g.eds_run || null, blackbox: g.iu_blackbox || null, registered: g.eds_registered || null, settings: g.eds_settings || null,
-    survey: g.autoSurvey || null, credSet: !!(sess && sess.iu_cred && sess.iu_cred.user), armedAt: alarm ? alarm.scheduledTime : null, now: Date.now()
+    survey: g.autoSurvey || null, credSet: !!(sess && sess.iu_cred && sess.iu_cred.user), armedAt: alarm ? alarm.scheduledTime : null, now: Date.now(),
+    // việc đọc CTĐT: startedAt = lúc slot nhận việc; at/sem/rows = CTĐT edusoft.js đọc được; font = trang CTĐT không ở Unicode
+    ctdt: g.slot_ctdt || ct ? { startedAt: g.slot_ctdt ? g.slot_ctdt.at : 0, at: ct ? ct.at : 0, sem: ct ? ct.sem : "", rows: ct ? ct.rows : [], font: g.eds_font || null } : null,
+    login: g.eds_login || null,            // trạng thái tự đăng nhập (không có mật khẩu): failed = Edusoft báo sai mật khẩu
+    pool: g.eds_pool || null, collect: g.slot_collect || null, loginCheck: g.slot_login || null
   };
 }
 async function slotApproveSave() {
@@ -318,4 +373,5 @@ async function slotApproveSave() {
   }
   return { ok: false, error: "Slot không ở trạng thái chờ duyệt." };
 }
-globalThis.__iuSlotBridge = { reset: slotReset, dispatch: slotDispatch, dispatchSurvey: slotDispatchSurvey, status: slotStatus, approveSave: slotApproveSave };
+globalThis.__iuSlotBridge = { reset: slotReset, dispatch: slotDispatch, dispatchSurvey: slotDispatchSurvey, status: slotStatus, approveSave: slotApproveSave,
+  readCtdt: slotReadCtdt, collect: slotCollect, checkLogin: slotCheckLogin };

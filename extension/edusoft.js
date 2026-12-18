@@ -252,6 +252,10 @@
   // Mật khẩu nằm trong bộ nhớ phiên của Chrome (chrome.storage.session, mất khi tắt Chrome),
   // chỉ background trả cho trang edusoftweb.hcmiu.edu.vn; không ghi ra ổ đĩa, không gửi đi đâu khác.
   const RELOG_GAP_MS = 30000, RELOG_MAX = 20, LOGIN_GAP_MS = 60000, LOGIN_MAX = 4, NAV_GAP_MS = 30000, NAV_MAX = 20, FILTER_TRIES = 3;
+  // Chế độ Lấy lớp: hai lần lọc cách nhau run.settings.collectGapMs (mặc định 5 giây, không dưới 4 giây),
+  // cộng 250 ms bù chênh lệch đường truyền để chính Edusoft thấy hai yêu cầu cách nhau đủ giãn cách.
+  const COLLECT_GAP_MS = 5000, COLLECT_GAP_MIN_MS = 4000, COLLECT_GAP_SLACK_MS = 250;
+  const collectGap = (run) => Math.max(COLLECT_GAP_MIN_MS, Number(run.settings && run.settings.collectGapMs) || COLLECT_GAP_MS) + COLLECT_GAP_SLACK_MS;
   async function getCred() {
     try {
       if (hasChrome && chrome.runtime && chrome.runtime.sendMessage) return await chrome.runtime.sendMessage({ type: "iu-cred-get" });
@@ -596,7 +600,11 @@
         if (classesOf(it.code).length) { run.phase = "pick"; run.optIdx = 0; await putRun(run); return schedule(10); }
         const { btn, box } = filterControls();
         if (!btn || !box) { render(run, "Chưa thấy ô 'Lọc theo môn học' – chờ trang tải."); return schedule(1500); }
-        run.phase = "filtering"; run.deadline = Date.now() + FILTER_WAIT_MS;
+        if (run.mode === "collect") {          // lấy lớp: giãn cách giữa hai lần lọc, không dồn yêu cầu lên Edusoft
+          const wait = (run.lastFilterAt || 0) + collectGap(run) - Date.now();
+          if (wait > 0) { render(run, `Giãn cách giữa hai lần lọc – ${Math.ceil(wait / 1000)} giây nữa lọc ${it.code}.`); return schedule(Math.min(wait, 1000)); }
+        }
+        run.phase = "filtering"; run.deadline = Date.now() + FILTER_WAIT_MS; run.lastFilterAt = Date.now();
         addLog(run, `Lọc ${it.code}...`); await putRun(run); render(run, `Đang lọc ${it.code}`);
         box.value = it.code; box.dispatchEvent(new Event("input", { bubbles: true })); box.dispatchEvent(new Event("change", { bubbles: true }));
         btn.click();
@@ -964,11 +972,14 @@
   window.addEventListener("hashchange", () => decorateCtdt());
   if (hasChrome) chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && (ch.iu_roadmap || ch.eds_registered)) decorateCtdt(); });
 
-  let fontToast = false;
+  let fontToast = false, fontNoted = false;
   async function passiveCapture() {
     try {
       if (isLoggedIn() && fontMode() !== "uni") {      // chữ ABC/VNI/không dấu: không ghi gì (đọc sai "Đã lưu" = mất khoá môn)
-        if (!fontToast && (isDkPage() || /page=ctdtkhoisv/i.test(location.href))) { fontToast = true; showToast("IU Helper: Edusoft đang để font " + (FONT_NAME[fontMode()] || fontMode()) + " – chọn ô Font → Unicode để tiện ích đọc đúng."); }
+        const onCtdt = /page=ctdtkhoisv/i.test(location.href);
+        if (!fontToast && (isDkPage() || onCtdt)) { fontToast = true; showToast("IU Helper: Edusoft đang để font " + (FONT_NAME[fontMode()] || fontMode()) + " – chọn ô Font → Unicode để tiện ích đọc đúng."); }
+        // ghi lại (mỗi lần tải trang một lần) để slot đọc CTĐT báo ngay lỗi font cho khách thay vì chờ hết giờ
+        if (onCtdt && !fontNoted) { fontNoted = true; await store.set("eds_font", { at: Date.now(), mode: fontMode() }); }
         return;
       }
       if (/page=ctdtkhoisv/i.test(location.href) && isLoggedIn()) {

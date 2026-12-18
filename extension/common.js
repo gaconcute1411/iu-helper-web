@@ -132,8 +132,11 @@ function iuGenerate(pool, opts) {
   const chosen = new Array(codes.length);
   const adjacent = (a, b) => a.some(([d1, s1, l1]) => b.some(([d2, s2, l2]) =>
     d1 === d2 && (s1 + (l1 || 3) === s2 || s2 + (l2 || 3) === s1)));
+  const maxSteps = opts.maxSteps > 0 ? opts.maxSteps : 0;   // tuỳ chọn: giới hạn số bước quay lui
+  let steps = 0, stepsExceeded = false;
   (function bt(k) {
-    if (results.length >= limit) return;
+    if (results.length >= limit || stepsExceeded) return;
+    if (maxSteps && ++steps > maxSteps) { stepsExceeded = true; return; }
     if (k === order.length) { results.push(chosen.slice()); return; }
     const i = order[k];
     for (const x of cand[i]) {
@@ -160,7 +163,9 @@ function iuGenerate(pool, opts) {
   const pref = opts.prefer || "few";
   scored.sort((a, b) => pref === "alternate" ? (a.consec - b.consec || a.days - b.days || a.gaps - b.gaps)
     : pref === "spread" ? (b.days - a.days || a.gaps - b.gaps) : (a.days - b.days || a.gaps - b.gaps));
-  return { schedules: scored, empty, truncated: results.length >= limit, codes };
+  const out = { schedules: scored, empty, truncated: results.length >= limit, codes };
+  if (maxSteps) { out.stepsExceeded = stepsExceeded; if (stepsExceeded) out.truncated = true; }
+  return out;
 }
 
 // Biến một lịch đã chọn thành kế hoạch: nhóm chọn là chính, các nhóm xuất hiện ở lịch tốt kế tiếp là dự phòng.
