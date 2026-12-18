@@ -172,7 +172,7 @@ function createServers({ store, orchestrator, creds, bb, dashboardPort, publicPo
         const b = await readJson(req);
         const next = await tr(() => ({ approve: () => orchestrator.approveSave(id), cancel: () => orchestrator.cancelOrder(id), resolve: () => orchestrator.resolveOrder(id, b.note),
           paid: () => orchestrator.markPaid(id, { amount: b.amount, method: b.method, note: b.note }), free: () => orchestrator.markFree(id), refund: () => orchestrator.refund(id, { amount: b.amount, note: b.note, method: b.method }),
-          retry: () => orchestrator.retryOrder(id, o.kind === 'survey' ? (b.surveyRatings === undefined ? {} : { surveyRatings: b.surveyRatings }) : (b.rawPlanText ? { rawPlanText: String(b.rawPlanText) } : {}), typeof b.password === 'string' && b.password ? b.password : null) }[act]()));
+          retry: () => orchestrator.retryOrder(id, b.rawPlanText ? { rawPlanText: String(b.rawPlanText) } : {}, typeof b.password === 'string' && b.password ? b.password : null) }[act]()));
         return send(res, 200, { order: adminView(next, creds) });
       }
     }
@@ -266,7 +266,7 @@ function createServers({ store, orchestrator, creds, bb, dashboardPort, publicPo
       if (kind === 'register') pw = sealedPassword(b, code);
       if (store.activeFor(code, kind)) fail(409, 'MSSV này đang có một đơn cùng loại chưa xong.');
       const input = { kind, studentCode: b.studentCode, contact: b.contact, rawPlanText: b.rawPlanText, requireClass: b.requireClass, autoReplan: b.autoReplan !== false,
-        scheduledAt: b.scheduledAt, surveyKinds: b.surveyKinds, surveyRatings: b.surveyRatings, surveyYear: b.surveyYear || cfg.surveyYear, surveySem: b.surveySem || cfg.surveySem, saveMode: 'auto' };
+        scheduledAt: b.scheduledAt, surveyKinds: b.surveyKinds, surveyYear: b.surveyYear || cfg.surveyYear, surveySem: b.surveySem || cfg.surveySem, saveMode: 'auto' };
       const token = crypto.randomBytes(24).toString('base64url');
       const o = await tr(() => store.createOrder(input, { source: 'web', invite, lookupToken: token, pay, startStatus }));
       if (pw) { creds.set(o.id, code.toLowerCase(), pw); pw = null; }

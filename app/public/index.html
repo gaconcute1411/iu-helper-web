@@ -85,16 +85,11 @@
     </form>
     <form class="card" id="newSvy" autocomplete="off">
       <div class="h2">⭐ Đơn khảo sát (nhập tay)</div>
-      <label>MSSV<input id="vSids" maxlength="20" required spellcheck="false"></label>
+      <label>MSSV (mỗi dòng một mã – mỗi mã thành một đơn)<textarea id="vSids" rows="4" required spellcheck="false"></textarea></label>
       <label class="chk"><input type="checkbox" id="vCourse" checked> Đánh giá môn học</label>
       <label class="chk"><input type="checkbox" id="vService"> Chất lượng dịch vụ</label>
       <label class="chk"><input type="checkbox" id="vFirst"> Sinh viên năm nhất</label>
       <div class="f2"><label>Năm học<input id="vYear" maxlength="9" placeholder="2026-2027"></label><label>Học kỳ<select id="vSem"><option>1</option><option>2</option><option>3</option></select></label></div>
-      <div class="f2"><label>Mức đánh giá của bạn<select id="vRating" required><option value="">Chọn 1–5</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
-        <label>Mức đồng ý của bạn<select id="vAgreement" required><option value="">Chọn mức đồng ý</option><option value="1">1 – Hoàn toàn không đồng ý</option><option value="2">2 – Không đồng ý</option><option value="3">3 – Trung lập</option><option value="4">4 – Đồng ý</option><option value="5">5 – Hoàn toàn đồng ý</option></select></label></div>
-      <label>Mức riêng theo môn (không bắt buộc, mỗi dòng một mã = mức)<textarea id="vByCourse" rows="3" maxlength="1000" spellcheck="false" placeholder="IT079IU = 3"></textarea></label>
-      <label class="chk"><input type="checkbox" id="vRatingConfirmed" required> Tôi xác nhận đây là đánh giá của chính tôi.</label>
-      <div class="hint">Chỉ nhập lại mức và xác nhận do chính khách cung cấp cho MSSV này.</div>
       <div class="f2"><label>Giá mỗi MSSV (đ)<input id="vPrice" type="number" min="0" step="1000" value="0"></label><label class="chk" style="margin-top:22px"><input type="checkbox" id="vPaid"> Đã thu tiền</label></div>
       <button class="btn pri wide" type="submit">Thêm vào hàng đợi</button>
       <div class="msg" id="vMsg"></div>

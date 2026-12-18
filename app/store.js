@@ -3,13 +3,6 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { parsePlanText, hasCredentialAssignment } = require('./parser');
 
-const surveyRatings = require('../extension/survey/ratings');
-
-function validateSurveyRatings(value) {
-  try { return surveyRatings.validate(value); }
-  catch (err) { bad(err.message); }
-}
-
 const STATES = ['awaiting_payment', 'queued', 'running', 'awaiting_review', 'done', 'needs_attention', 'resolved', 'cancelled'];
 const PAY = ['unpaid', 'paid', 'free', 'refunded'];
 const TERMINAL = new Set(['done', 'resolved', 'cancelled']);
@@ -101,7 +94,7 @@ function normalizeOrder(input) {
     if (!/^\d{4}-\d{4}$/.test(surveyYear)) bad('Năm học dạng 2026-2027.');
     if (!['1', '2', '3'].includes(surveySem)) bad('Học kỳ là 1, 2 hoặc 3.');
   } else { surveyYear = ''; surveySem = ''; }
-  return { ...base, rawPlanText: '', parsedPlan: [], requireClass: '', scheduledAt: null, saveMode: 'auto', autoReplan: false, surveyKinds: order, surveyYear, surveySem, surveyRatings: validateSurveyRatings(input.surveyRatings) };
+  return { ...base, rawPlanText: '', parsedPlan: [], requireClass: '', scheduledAt: null, saveMode: 'auto', autoReplan: false, surveyKinds: order, surveyYear, surveySem };
 }
 
 function payFields(p) {
@@ -131,14 +124,7 @@ class OrderStore {
       // Khởi động lại: mật khẩu trong RAM đã mất. Đơn đăng ký đang chờ/chạy → cần nhập lại mật khẩu; đơn khảo sát (không cần mật khẩu) chạy lại.
       if (['queued', 'running', 'awaiting_review'].includes(o.status)) {
         const t = Date.now();
-        if (o.kind === 'survey') {
-          try {
-            validateSurveyRatings(o.surveyRatings);
-            Object.assign(o, { status: 'queued', slotId: null, updatedAt: t, logs: [...o.logs, 'App khởi động lại – đơn khảo sát được xếp chạy lại.'].slice(-100) });
-          } catch (err) {
-            Object.assign(o, { status: 'needs_attention', slotId: null, updatedAt: t, finishedAt: t, errorReason: err.message });
-          }
-        }
+        if (o.kind === 'survey') Object.assign(o, { status: 'queued', slotId: null, updatedAt: t, logs: [...o.logs, 'App khởi động lại – đơn khảo sát được xếp chạy lại.'].slice(-100) });
         else { Object.assign(o, { status: 'needs_attention', needPassword: true, errorReason: 'App vừa khởi động lại nên mật khẩu (chỉ giữ trong RAM) đã mất – cần nhập lại mật khẩu.', slotId: null, updatedAt: t, finishedAt: t }); this.#recovered.push(o.id); }
       }
     }
@@ -232,4 +218,4 @@ class OrderStore {
   getCatalog() { return structuredClone(this.#catalog); }
   setCatalog(label, pool) { this.#catalog = { label: str(label, 60, { name: 'Tên học kỳ' }), updatedAt: Date.now(), pool }; atomic(this.#f('catalog.json'), this.#catalog); return this.getCatalog(); }
 }
-module.exports = { validateSurveyRatings, OrderStore, InputError, TERMINAL, SURVEY_KINDS, STATES, PAY, sha };
+module.exports = { OrderStore, InputError, TERMINAL, SURVEY_KINDS, STATES, PAY, sha };

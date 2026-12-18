@@ -4,7 +4,7 @@
 const { EventEmitter } = require('node:events');
 const path = require('node:path');
 const { CdpSlotDriver } = require('./cdp-slot');
-const { TERMINAL, validateSurveyRatings } = require('./store');
+const { TERMINAL } = require('./store');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const KIND_NAME = { course: 'Đánh giá môn học', service: 'Chất lượng dịch vụ', firstyear: 'Sinh viên năm nhất' };
@@ -168,16 +168,6 @@ class ChromeOrchestrator extends EventEmitter {
     const queue = this.store.listOrders('queued')
       .filter((o) => o.scheduledAt === null || o.scheduledAt - cfg.preArmMs <= now)
       .sort((a, b) => (a.scheduledAt ?? Infinity) - (b.scheduledAt ?? Infinity) || a.createdAt - b.createdAt);
-    for (let i = queue.length - 1; i >= 0; i--) {
-      const order = queue[i];
-      if (order.kind !== 'survey') continue;
-      try { validateSurveyRatings(order.surveyRatings); }
-      catch (err) {
-        queue.splice(i, 1);
-        this._save(order, { status: 'needs_attention', slotId: null, errorReason: err.message, finishedAt: Date.now() });
-        this._change();
-      }
-    }
     while (queue.length && Date.now() >= this.nextStart) {
       let slot = null;
       for (let i = 0; i < this.slots.length; i++) { const c = this.slots[(this.cursor + i) % this.slots.length]; if (c.driver.isRunning() && !c.order) { slot = c; break; } }
@@ -196,7 +186,7 @@ class ChromeOrchestrator extends EventEmitter {
       busy.add(order.studentCode); this.cursor = slot.driver.slotId % this.slots.length;
       let res;
       if (order.kind === 'survey') {
-        res = await slot.driver.dispatchSurvey({ orderId: order.id, sid: order.studentCode, kinds: order.surveyKinds, year: order.surveyYear, sem: order.surveySem, surveyRatings: order.surveyRatings, par: 2 });
+        res = await slot.driver.dispatchSurvey({ orderId: order.id, sid: order.studentCode, kinds: order.surveyKinds, year: order.surveyYear, sem: order.surveySem, par: 2 });
       } else {
         const cred = this.creds.take(order.id);
         res = await slot.driver.dispatchJob({ orderId: order.id, studentCode: order.studentCode, parsedPlan: order.parsedPlan, requireClass: order.requireClass,
@@ -293,14 +283,6 @@ class ChromeOrchestrator extends EventEmitter {
     return this._live(async () => {
       const o = this.store.getOrder(id);
       if (!o || o.status !== 'needs_attention') throw new Error('Đơn không ở mục cần xử lý.');
-      if (o.kind === 'survey') {
-        try { patch = { surveyRatings: validateSurveyRatings(Object.hasOwn(patch, "surveyRatings") ? patch.surveyRatings : o.surveyRatings) }; }
-        catch (err) {
-          this._save(o, { errorReason: err.message });
-          this._change();
-          throw err;
-        }
-      }
       if (password) this.creds.set(id, o.studentCode.toLowerCase(), password);
       if (o.kind === 'register' && !this.creds.has(id)) throw new Error('Cần nhập mật khẩu Edusoft để chạy lại.');
       const s = this.slots.find((x) => x.order && x.order.id === id);

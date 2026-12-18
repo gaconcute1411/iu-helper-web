@@ -629,17 +629,6 @@ function surveyProgress(a) {
   } catch (e) {}
 }
 if (hasChrome) chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.autoSurvey) surveyProgress(ch.autoSurvey.newValue || {}); });
-  function surveyByCourse(raw) {
-    const entries = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    if (entries.length > 30) throw new Error('Chỉ nhập tối đa 30 mã môn.');
-    const out = {};
-    for (const line of entries) {
-      const m = /^([a-z]{2,8}\d{2,5}[a-z]{0,4})\s*=\s*([1-5])$/i.exec(line);
-      if (!m || Object.hasOwn(out, m[1].toUpperCase())) throw new Error('Mã môn trùng hoặc sai dạng, ví dụ IT079IU = 3.');
-      out[m[1].toUpperCase()] = Number(m[2]);
-    }
-    return out;
-  }
 $("#sStart").onclick = async () => {
   const year = $("#sYear").value.trim(), sem = $("#sSem").value, par = +$("#sPar").value || 1;
   const sids = [...new Set($("#sSid").value.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
@@ -649,17 +638,10 @@ $("#sStart").onclick = async () => {
   if (!sids.length) return status("Nhập mã số sinh viên.", "err");
   const bad = sids.filter((x) => !/^[A-Z]{4,8}\d{4,6}$/.test(x));
   if (bad.length) return status("MSSV chưa đúng dạng: " + bad.join(", "), "err");
-  if (sids.length !== 1) return status("Mỗi lần chỉ dùng đánh giá của một MSSV.", "err");
-  const [sid] = sids, queue = [];
-  let surveyRatings;
-  try {
-    surveyRatings = iuSurveyRatings.validate({ rating: Number($("#sRating").value), agreement: Number($("#sAgreement").value), byCourse: surveyByCourse($("#sByCourse").value), confirmed: $("#sRatingConfirmed").checked });
-  } catch (err) { return status(err.message, "err"); }
+  const [sid, ...queue] = sids;
   const fy = fyRead(), fyApply = kinds.includes("firstyear") && sids.length === 1 && (fy.ch.length || fy.mj || fy.df.length) ? true : false;
   await store.set("iu_svy_fy", fy);
-  await store.set("autoSurvey", { surveyRatings, active: true, justFinished: false, year, sem, sid, queue, par, kinds, ki: 0, log: [], fy: fyApply ? fy : null, fyApply, doneSids: [], doneTotal: 0 });
-  for (const id of ["sRating", "sAgreement", "sByCourse"]) $("#" + id).value = "";
-  $("#sRatingConfirmed").checked = false;
+  await store.set("autoSurvey", { active: true, justFinished: false, year, sem, sid, queue, par, kinds, ki: 0, log: [], fy: fyApply ? fy : null, fyApply, doneSids: [], doneTotal: 0 });
   if (!hasChrome) return;
   const url = kinds[0] === "course" ? SURVEY_URL : "https://qato.hcmiu.edu.vn" + ({ service: "/Surveys/StudentServiceQualitySurvey?surveyID=5", firstyear: "/Surveys/FirstYearSurvey" })[kinds[0]];
   const tabs = await chrome.tabs.query({ url: "https://qato.hcmiu.edu.vn/*" });
