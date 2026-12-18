@@ -1,0 +1,221 @@
+'use strict';
+// Kho đơn / mã đơn / danh sách lớp – ghi file JSON nguyên tử trong data\. KHÔNG BAO GIỜ lưu mật khẩu (mật khẩu ở creds.js, chỉ RAM).
+const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const { parsePlanText, hasCredentialAssignment } = require('./parser');
+
+const STATES = ['awaiting_payment', 'queued', 'running', 'awaiting_review', 'done', 'needs_attention', 'resolved', 'cancelled'];
+const PAY = ['unpaid', 'paid', 'free', 'refunded'];
+const TERMINAL = new Set(['done', 'resolved', 'cancelled']);
+const KINDS = ['register', 'survey'];
+const SURVEY_KINDS = ['course', 'service', 'firstyear'];
+const ID = /^ORD-\d{8}-[0-9A-F]{4}$/;
+
+class InputError extends TypeError { constructor(msg) { super(msg || 'Dữ liệu không hợp lệ.'); this.public = msg || 'Dữ liệu không hợp lệ.'; } }
+const bad = (msg) => { throw new InputError(msg); };
+function str(v, max, { empty = true, name = 'Trường' } = {}) {
+  if (v == null) v = '';
+  if (typeof v !== 'string') bad(`${name} không hợp lệ.`);
+  v = v.trim();
+  if (!empty && !v) bad(`Thiếu ${name.toLowerCase()}.`);
+  if (v.length > max || /[\u0000-\u001f\u007f]/u.test(v)) bad(`${name} quá dài hoặc có ký tự lạ.`);
+  if (hasCredentialAssignment(v)) bad(`${name} không được chứa mật khẩu.`);
+  return v;
+}
+function studentCode(v) {
+  v = str(v, 20, { empty: false, name: 'MSSV' }).toUpperCase();
+  if (!/^[A-Z]{4,8}\d{4,6}$/.test(v)) bad('MSSV chưa đúng dạng (vd ITITIU24001).');
+  return v;
+}
+
+function defaults() {
+  return {
+    dashboardPort: 48200, publicPort: 48300, publicEnabled: true,
+    staggerMs: 800, orderTimeoutMs: 8 * 60000, surveyTimeoutMs: 15 * 60000, holdSlotOnError: false, preArmMs: 3 * 60000,
+    surveyYear: '', surveySem: '1', siteNote: '', maxOrdersPerHourPerIp: 12,
+    // tiền (VND)
+    priceRegister: 0, priceSurvey: 0, bankBin: '', bankAccount: '', bankHolder: '', bankLabel: '', payExpireMin: 360, keepPasswordOnErrorMin: 120,
+    // bảo vệ
+    turnstileSiteKey: '', turnstileSecret: '', requireCloudflare: false, banAfterFails: 12, banMinutes: 60, autoRestartSlots: true
+  };
+}
+const CONFIG_KEYS = Object.keys(defaults());
+function validateConfig(c) {
+  const d = defaults(), out = {};
+  for (const k of CONFIG_KEYS) {
+    const v = c[k] === undefined ? d[k] : c[k];
+    if (typeof d[k] === 'number') { if (!Number.isSafeInteger(v) || v < 0) bad(`Cấu hình ${k} không hợp lệ.`); out[k] = v; }
+    else if (typeof d[k] === 'boolean') { if (typeof v !== 'boolean') bad(`Cấu hình ${k} không hợp lệ.`); out[k] = v; }
+    else out[k] = str(v, k === 'siteNote' ? 400 : /^turnstile/.test(k) ? 200 : /bankHolder|bankLabel/.test(k) ? 60 : 30, { name: k });
+  }
+  if (out.surveyYear && !/^\d{4}-\d{4}$/.test(out.surveyYear)) bad('Năm học khảo sát dạng 2026-2027.');
+  if (!['1', '2', '3'].includes(out.surveySem)) bad('Học kỳ khảo sát là 1, 2 hoặc 3.');
+  if (out.dashboardPort && out.dashboardPort === out.publicPort) bad('Hai cổng phải khác nhau.');
+  if (out.bankBin && !/^\d{6}$/.test(out.bankBin)) bad('Mã BIN ngân hàng gồm 6 chữ số (vd 970436).');
+  if (out.bankAccount && !/^[0-9A-Za-z]{4,19}$/.test(out.bankAccount)) bad('Số tài khoản chỉ gồm chữ và số (4–19 ký tự).');
+  if (out.priceRegister > 50000000 || out.priceSurvey > 50000000) bad('Giá quá lớn.');
+  if (out.banAfterFails < 3) bad('Ngưỡng tự chặn tối thiểu 3 lần.');
+  return out;
+}
+
+function atomic(file, data) {
+  const tmp = file + '.' + crypto.randomUUID() + '.tmp';
+  let fd;
+  try {
+    fd = fs.openSync(tmp, 'wx', 0o600); fs.writeFileSync(fd, JSON.stringify(data, null, 1) + '\n'); fs.fsyncSync(fd); fs.closeSync(fd); fd = undefined;
+    fs.renameSync(tmp, file);
+  } finally { if (fd !== undefined) fs.closeSync(fd); fs.rmSync(tmp, { force: true }); }
+}
+function read(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return fallback; throw new Error('Tệp dữ liệu hỏng: ' + path.basename(file)); }
+}
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+
+// Dữ liệu đơn từ người dùng → đơn chuẩn hoá (không có mật khẩu)
+function normalizeOrder(input) {
+  const kind = KINDS.includes(input.kind) ? input.kind : bad('Loại đơn không hợp lệ.');
+  const base = { kind, studentCode: studentCode(input.studentCode), contact: str(input.contact, 80, { name: 'Liên hệ' }), note: str(input.note, 200, { name: 'Ghi chú' }) };
+  if (kind === 'register') {
+    const rawPlanText = typeof input.rawPlanText === 'string' ? input.rawPlanText.slice(0, 20000) : bad('Thiếu danh sách môn.');
+    const { courses, errors } = parsePlanText(rawPlanText);
+    if (errors.length) bad('Danh sách môn có dòng chưa đọc được: ' + errors.slice(0, 3).join(' · '));
+    if (!courses.length) bad('Danh sách môn trống.');
+    const requireClass = str(input.requireClass, 20, { name: 'Lọc mã lớp' }).toUpperCase();
+    if (requireClass && !/^[A-Z0-9]+$/.test(requireClass)) bad('Lọc mã lớp chỉ gồm chữ và số.');
+    let scheduledAt = input.scheduledAt == null || input.scheduledAt === '' ? null : Number(input.scheduledAt);
+    if (scheduledAt !== null && (!Number.isSafeInteger(scheduledAt) || scheduledAt < 0)) bad('Giờ mở cổng không hợp lệ.');
+    return { ...base, rawPlanText, parsedPlan: courses, requireClass, scheduledAt, saveMode: input.saveMode === 'review' ? 'review' : 'auto', autoReplan: input.autoReplan !== false,
+      surveyKinds: [], surveyYear: '', surveySem: '' };
+  }
+  const surveyKinds = Array.isArray(input.surveyKinds) ? [...new Set(input.surveyKinds)].filter((k) => SURVEY_KINDS.includes(k)) : [];
+  if (!surveyKinds.length) bad('Chọn ít nhất một loại phiếu khảo sát.');
+  const order = SURVEY_KINDS.filter((k) => surveyKinds.includes(k));
+  let surveyYear = str(input.surveyYear, 9, { name: 'Năm học' }), surveySem = String(input.surveySem || '1');
+  if (order.includes('course')) {
+    if (!/^\d{4}-\d{4}$/.test(surveyYear)) bad('Năm học dạng 2026-2027.');
+    if (!['1', '2', '3'].includes(surveySem)) bad('Học kỳ là 1, 2 hoặc 3.');
+  } else { surveyYear = ''; surveySem = ''; }
+  return { ...base, rawPlanText: '', parsedPlan: [], requireClass: '', scheduledAt: null, saveMode: 'auto', autoReplan: false, surveyKinds: order, surveyYear, surveySem };
+}
+
+function payFields(p) {
+  const out = {};
+  if (p.price !== undefined) { const v = Number(p.price); if (!Number.isSafeInteger(v) || v < 0 || v > 50000000) bad('Số tiền không hợp lệ.'); out.price = v; }
+  if (p.payStatus !== undefined) { if (!PAY.includes(p.payStatus)) bad('Trạng thái thanh toán không hợp lệ.'); out.payStatus = p.payStatus; }
+  if (p.paidAmount !== undefined) { const v = Number(p.paidAmount); if (!Number.isSafeInteger(v) || v < 0 || v > 50000000) bad('Số tiền không hợp lệ.'); out.paidAmount = v; }
+  if (p.payMethod !== undefined) out.payMethod = str(p.payMethod, 30, { name: 'Hình thức' });
+  if (p.payNote !== undefined) out.payNote = str(p.payNote, 120, { name: 'Ghi chú' });
+  if (p.paidAt !== undefined) out.paidAt = p.paidAt;
+  return out;
+}
+const LEDGER_TYPES = ['in', 'out'];
+class OrderStore {
+  #orders; #config; #invites; #catalog; #ledger; #recovered = [];
+  constructor(dataDir) { this.dataDir = path.resolve(dataDir); }
+  #f(n) { return path.join(this.dataDir, n); }
+  load() {
+    fs.mkdirSync(path.join(this.dataDir, 'evidence'), { recursive: true });
+    this.#config = validateConfig(read(this.#f('config.json'), {}));
+    atomic(this.#f('config.json'), this.#config);
+    const orders = read(this.#f('orders.json'), []);
+    if (!Array.isArray(orders)) throw new Error('orders.json hỏng.');
+    for (const o of orders) {
+      if (o.payStatus === undefined) Object.assign(o, { price: 0, payStatus: 'unpaid', paidAmount: 0, payMethod: '', paidAt: null, payNote: '' });
+      if (!ID.test(o.id) || !STATES.includes(o.status)) throw new Error('orders.json hỏng.');
+      // Khởi động lại: mật khẩu trong RAM đã mất. Đơn đăng ký đang chờ/chạy → cần nhập lại mật khẩu; đơn khảo sát (không cần mật khẩu) chạy lại.
+      if (['queued', 'running', 'awaiting_review'].includes(o.status)) {
+        const t = Date.now();
+        if (o.kind === 'survey') Object.assign(o, { status: 'queued', slotId: null, updatedAt: t, logs: [...o.logs, 'App khởi động lại – đơn khảo sát được xếp chạy lại.'].slice(-100) });
+        else { Object.assign(o, { status: 'needs_attention', needPassword: true, errorReason: 'App vừa khởi động lại nên mật khẩu (chỉ giữ trong RAM) đã mất – cần nhập lại mật khẩu.', slotId: null, updatedAt: t, finishedAt: t }); this.#recovered.push(o.id); }
+      }
+    }
+    this.#orders = orders; atomic(this.#f('orders.json'), orders);
+    this.#invites = read(this.#f('invites.json'), []);
+    this.#catalog = read(this.#f('catalog.json'), null);
+    this.#ledger = read(this.#f('ledger.json'), []);
+    if (!Array.isArray(this.#ledger)) throw new Error('ledger.json hỏng.');
+    return this;
+  }
+  consumeRecovered() { const r = this.#recovered.map((id) => this.getOrder(id)).filter(Boolean); this.#recovered = []; return r; }
+  #commit() { atomic(this.#f('orders.json'), this.#orders); }
+  // ---- cấu hình
+  getConfig() { return structuredClone(this.#config); }
+  updateConfig(patch) { this.#config = validateConfig({ ...this.#config, ...patch }); atomic(this.#f('config.json'), this.#config); return this.getConfig(); }
+  // ---- đơn
+  createOrder(input, { source = 'manual', invite = '', lookupToken = '', pay = null, startStatus = 'queued' } = {}) {
+    const base = normalizeOrder(input), now = Date.now();
+    const d = new Date(now), date = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    let id; do { id = `ORD-${date}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`; } while (this.#orders.some((o) => o.id === id));
+    const order = { id, ...base, source: source === 'web' ? 'web' : 'manual', invite, lookupHash: lookupToken ? sha(lookupToken) : '',
+      attempt: 1, status: 'queued', slotId: null, needPassword: false, savedCourses: [], missingCourses: [], surveyResult: [], errorReason: '', resolveNote: '',
+      evidenceFile: '', logs: [`Tạo đơn (${source === 'web' ? 'web' : 'bảng điều khiển'}).`], createdAt: now, updatedAt: now, finishedAt: null,
+      price: 0, payStatus: 'unpaid', paidAmount: 0, payMethod: '', paidAt: null, payNote: '' };
+    if (pay) Object.assign(order, payFields(pay));
+    if (startStatus === 'awaiting_payment') order.status = 'awaiting_payment';
+    this.#orders.push(order); this.#commit();
+    return structuredClone(order);
+  }
+  getOrder(id) { return structuredClone(this.#orders.find((o) => o.id === id) || null); }
+  checkLookup(id, token) {
+    const o = this.#orders.find((x) => x.id === id);
+    if (!o || !o.lookupHash || typeof token !== 'string' || token.length < 20) return null;
+    const a = Buffer.from(o.lookupHash, 'hex'), b = Buffer.from(sha(token), 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b) ? structuredClone(o) : null;
+  }
+  listOrders(filter = {}) {
+    if (typeof filter === 'string') filter = { status: filter };
+    return structuredClone(this.#orders.filter((o) => Object.entries(filter).every(([k, v]) => o[k] === v)));
+  }
+  activeFor(studentCode, kind) { return this.#orders.some((o) => o.studentCode === studentCode && o.kind === kind && !TERMINAL.has(o.status) && o.status !== 'needs_attention'); }
+  updateOrder(id, patch) {
+    const i = this.#orders.findIndex((o) => o.id === id); if (i < 0) throw new Error('Không tìm thấy đơn.');
+    const o = { ...this.#orders[i], ...patch, ...payFields(patch), updatedAt: Date.now() };
+    if (patch.logs) o.logs = patch.logs.map((l) => String(l).slice(0, 400)).slice(-100);
+    if (!STATES.includes(o.status)) throw new Error('Trạng thái không hợp lệ.');
+    if (patch.rawPlanText !== undefined || patch.studentCode !== undefined || patch.requireClass !== undefined) {
+      Object.assign(o, normalizeOrder({ ...o, ...patch }));
+    }
+    this.#orders[i] = o; this.#commit(); return structuredClone(o);
+  }
+  evidencePath(id, attempt) { if (!ID.test(id)) bad(); return path.join(this.dataDir, 'evidence', `${id}-${attempt}.png`); }
+  // ---- mã đơn (khách trả tiền xong bạn mới đưa mã → web công khai không bị người lạ dùng để thử mật khẩu)
+  listInvites() { return structuredClone(this.#invites); }
+  createInvites(n, kind, note, { price = 0, paid = false, method = '' } = {}) {
+    n = Math.min(50, Math.max(1, Number(n) || 1)); kind = ['register', 'survey', 'any'].includes(kind) ? kind : 'any'; note = str(note, 80, { name: 'Ghi chú' });
+    price = Number(price) || 0; if (!Number.isSafeInteger(price) || price < 0 || price > 50000000) bad('Số tiền không hợp lệ.'); method = str(method, 30, { name: 'Hình thức' });
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const code = 'IU-' + crypto.randomBytes(5).toString('base64url').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6).padEnd(6, 'X') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+      const inv = { code, kind, note, price, paid: !!paid, method, createdAt: Date.now(), usedAt: null, orderId: null };
+      this.#invites.push(inv); out.push(inv);
+      if (paid && price) this.addLedger({ type: 'in', amount: price, category: 'Bán mã đơn', note: `Mã ${code}${note ? ' · ' + note : ''}`, method, ref: code });
+    }
+    atomic(this.#f('invites.json'), this.#invites); return structuredClone(out);
+  }
+  getInvite(code) { return structuredClone(this.#invites.find((x) => x.code === String(code || '').trim().toUpperCase()) || null); }
+  checkInvite(code, kind) {
+    const inv = this.#invites.find((x) => x.code === String(code || '').trim().toUpperCase());
+    return !!inv && !inv.usedAt && (inv.kind === 'any' || inv.kind === kind);
+  }
+  useInvite(code, orderId) {
+    const inv = this.#invites.find((x) => x.code === String(code || '').trim().toUpperCase());
+    if (!inv || inv.usedAt) return false;
+    inv.usedAt = Date.now(); inv.orderId = orderId; atomic(this.#f('invites.json'), this.#invites); return true;
+  }
+  deleteInvite(code) { const n = this.#invites.length; this.#invites = this.#invites.filter((x) => x.code !== code || x.usedAt); atomic(this.#f('invites.json'), this.#invites); return n !== this.#invites.length; }
+  // ---- sổ thu chi (VND). Tự ghi khi thu tiền đơn / bán mã đơn / hoàn tiền; bạn thêm khoản chi (tên miền, điện, …) bằng tay.
+  listLedger() { return structuredClone(this.#ledger); }
+  addLedger(e) {
+    if (!LEDGER_TYPES.includes(e.type)) bad('Loại thu/chi không hợp lệ.');
+    const amount = Number(e.amount); if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 500000000) bad('Số tiền không hợp lệ.');
+    const at = e.at == null ? Date.now() : Number(e.at); if (!Number.isSafeInteger(at) || at < 0) bad('Ngày không hợp lệ.');
+    const entry = { id: 'L' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase(), at, type: e.type, amount,
+      category: str(e.category || (e.type === 'in' ? 'Thu khác' : 'Chi khác'), 40, { name: 'Hạng mục' }), note: str(e.note, 160, { name: 'Ghi chú' }),
+      method: str(e.method, 30, { name: 'Hình thức' }), ref: str(e.ref, 30, { name: 'Tham chiếu' }), createdAt: Date.now() };
+    this.#ledger.push(entry); atomic(this.#f('ledger.json'), this.#ledger); return structuredClone(entry);
+  }
+  deleteLedger(id) { const n = this.#ledger.length; this.#ledger = this.#ledger.filter((x) => x.id !== id); atomic(this.#f('ledger.json'), this.#ledger); return n !== this.#ledger.length; }
+  // ---- danh sách lớp cho web xếp lịch (bạn dán bảng lớp Edusoft mỗi kỳ)
+  getCatalog() { return structuredClone(this.#catalog); }
+  setCatalog(label, pool) { this.#catalog = { label: str(label, 60, { name: 'Tên học kỳ' }), updatedAt: Date.now(), pool }; atomic(this.#f('catalog.json'), this.#catalog); return this.getCatalog(); }
+}
+module.exports = { OrderStore, InputError, TERMINAL, SURVEY_KINDS, STATES, PAY, sha };
