@@ -7,5 +7,5 @@
 - `briefs/`: đề bài đã giao cho dot (Việc A) và Gemini (Việc B).
 
 Trạng thái:
-- Việc A: phần sửa OCR ở PR #1. Phần khảo sát (khách tự chọn mức thay cho random 4–5) để ở PR #2, chờ quyết định.
+- Việc A: phần sửa OCR ở PR #1. Khảo sát giữ nguyên như cũ (chọn ngẫu nhiên mức 4–5) theo quyết định của Đức. Mục đề xuất sửa khảo sát trong tài liệu không làm nữa.
 - Việc B (CSDL + tài khoản): đã chốt thiết kế bảng, đang viết `app/db.js`.
