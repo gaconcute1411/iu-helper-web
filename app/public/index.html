@@ -63,6 +63,11 @@
     </form>
     <div class="card"><div class="row"><div class="h2">Sổ thu chi</div><span class="sp"></span><a class="btn ghost sm" href="/api/ledger.csv" download>⬇ Xuất CSV (Excel)</a></div><div id="ledger" class="ledger"></div></div>
   </div>
+  <div class="card" style="margin-top:12px">
+    <div class="row"><div class="h2">🏦 Tiền về qua ngân hàng (tự xác nhận)</div><span class="sp"></span><span class="hint" id="hookState"></span></div>
+    <div class="hint">Dịch vụ SePay/Casso báo tiền về → app khớp nội dung <code>IUH &lt;mã đơn&gt;</code> → đơn tự vào hàng đợi. Chuyển thiếu, chuyển dư, chuyển sau khi đơn huỷ hay không ghi mã đơn đều hiện ở đây để bạn xử lý.</div>
+    <div id="banktx" class="ledger"></div>
+  </div>
 </section>
 
 <section class="pane" id="pane-new">
@@ -168,6 +173,9 @@
       <div class="f2"><label>Ngân hàng<select id="fBank"><option value="">— chưa chọn (khách phải có mã đơn) —</option></select></label><label>Số tài khoản<input id="fAcc" maxlength="19" autocomplete="off"></label></div>
       <div class="f2"><label>Chủ tài khoản (KHÔNG DẤU)<input id="fHolder" maxlength="60"></label><label>Hết hạn thanh toán (phút)<input id="fPayExp" type="number" min="10"></label></div>
       <label>Giữ mật khẩu đơn lỗi để chạy lại (phút, 0 = xoá ngay)<input id="fKeepPw" type="number" min="0" max="720"></label>
+      <div class="f2"><label>Khoá webhook ngân hàng (SePay/Casso, ≥ 16 ký tự)<input id="fHook" type="password" maxlength="200" autocomplete="new-password" placeholder="để trống = giữ nguyên"></label><label class="chk" style="margin-top:22px"><button class="btn ghost sm" type="button" id="fHookGen">🎲 Tạo khoá mới</button></label></div>
+      <label class="chk"><input type="checkbox" id="fHookClear"> Tắt webhook (xoá khoá đã lưu)</label>
+      <div class="hint">Webhook: <code>https://&lt;tên miền web khách&gt;/api/pay/webhook</code> · SePay: kiểu xác thực API Key = khoá trên · Casso: Secure Token = khoá trên. Nội dung CK của khách luôn có <code>IUH &lt;mã đơn&gt;</code>.</div>
       <div class="h2 sep">🛡 Bảo vệ chống spam / bot</div>
       <div class="f2"><label>Cloudflare Turnstile – Site key<input id="fTsKey" maxlength="200" autocomplete="off"></label><label>Turnstile – Secret key<input id="fTsSecret" type="password" maxlength="200" autocomplete="new-password" placeholder="để trống = giữ nguyên"></label></div>
       <label class="chk"><input type="checkbox" id="fTsClear"> Xoá Turnstile secret đã lưu</label>

@@ -62,7 +62,7 @@
       const what = o.kind === 'survey' ? o.surveyKinds.map((k) => KIND[k]).join(' + ') + (o.surveyYear ? ` · ${o.surveyYear} HK${o.surveySem}` : '') : o.parsedPlan.map((c) => c.code + '(' + c.options.map((x) => x.group).join('/') + ')').join(' ');
       const res = o.kind === 'survey' ? o.surveyResult.map((r) => `${KIND[r.kind]}: ${r.n ? (r.kind === 'course' ? r.n + ' phiếu' : '✓') : r.note || '—'}`).join(' · ')
         : (o.savedCourses.length ? '✅ ' + o.savedCourses.join(', ') : '') + (o.missingCourses.length ? ' ⚠ thiếu ' + o.missingCourses.join(', ') : '');
-      return `<div class="ord"><div class="t">${o.kind === 'survey' ? '⭐' : '📝'} <b>${esc(o.studentCode)}</b><span class="st ${o.status}">${ST[o.status]}</span><span class="muted sm">${esc(o.id)} · lần ${o.attempt} · ${o.source === 'web' ? 'web' : 'tay'}${o.contact ? ' · ' + esc(o.contact) : ''}${o.scheduledAt ? ' · ⏰ ' + new Date(o.scheduledAt).toLocaleString('vi-VN') : ''}${o.kind === 'register' ? (o.passwordHeld ? ' · 🔑 có mật khẩu' : ' · 🔑 không có mật khẩu') : ''}</span><span class="pay ${o.payStatus}">${o.price || o.paidAmount ? money(o.paidAmount || o.price) + ' · ' : ''}${PAYVI[o.payStatus] || ''}</span></div>
+      return `<div class="ord"><div class="t">${o.kind === 'survey' ? '⭐' : '📝'} <b>${esc(o.studentCode)}</b>${o.major ? ` <span class="muted sm">${esc(o.major)}</span>` : ''}<span class="st ${o.status}">${ST[o.status]}</span><span class="muted sm">${esc(o.id)} · lần ${o.attempt} · ${o.source === 'web' ? 'web' : 'tay'}${o.contact ? ' · ' + esc(o.contact) : ''}${o.scheduledAt ? ' · ⏰ ' + new Date(o.scheduledAt).toLocaleString('vi-VN') : ''}${o.kind === 'register' ? (o.passwordHeld ? ' · 🔑 có mật khẩu' : ' · 🔑 không có mật khẩu') : ''}</span><span class="pay ${o.payStatus}">${o.price || o.paidAmount ? money(o.paidAmount || o.price) + ' · ' : ''}${PAYVI[o.payStatus] || ''}</span></div>
         <div class="acts">${o.status === 'awaiting_review' ? `<button class="btn green sm" data-a="approve" data-id="${o.id}">Duyệt & Lưu</button>` : ''}
           ${o.status === 'needs_attention' ? `<button class="btn pri sm" data-a="retry" data-id="${o.id}" data-k="${o.kind}" data-pw="${o.passwordHeld ? 1 : 0}">Chạy lại</button><button class="btn ghost sm" data-a="resolve" data-id="${o.id}">Đã xử lý</button>` : ''}
           ${o.payStatus === 'unpaid' && o.status !== 'cancelled' ? `<button class="btn green sm" data-a="paid" data-id="${o.id}" data-p="${o.price}">💵 Đã nhận tiền</button><button class="btn ghost sm" data-a="free" data-id="${o.id}">Miễn phí</button>` : ''}
@@ -154,7 +154,7 @@
     $('#fRate').value = c.maxOrdersPerHourPerIp; $('#fHold').checked = c.holdSlotOnError; $('#fRestart').checked = c.autoRestartSlots;
     $('#fPriceReg').value = c.priceRegister; $('#fPriceSvy').value = c.priceSurvey; $('#fBank').value = c.bankBin; $('#fAcc').value = c.bankAccount; $('#fHolder').value = c.bankHolder;
     $('#fPayExp').value = c.payExpireMin; $('#fKeepPw').value = c.keepPasswordOnErrorMin; $('#fTsKey').value = c.turnstileSiteKey; $('#fTsSecret').value = ''; $('#fTsSecret').placeholder = c.turnstileSecretSet ? '•••••• đã lưu – để trống = giữ nguyên' : 'chưa có';
-    $('#fTsClear').checked = false; $('#fBanN').value = c.banAfterFails; $('#fBanMin').value = c.banMinutes; $('#fReqCf').checked = c.requireCloudflare;
+    $('#fTsClear').checked = false; $('#fHook').value = ''; $('#fHook').placeholder = c.payWebhookSecretSet ? '•••••• đã lưu – để trống = giữ nguyên' : 'chưa bật'; $('#fHookClear').checked = false; $('#fBanN').value = c.banAfterFails; $('#fBanMin').value = c.banMinutes; $('#fReqCf').checked = c.requireCloudflare;
   }
   $('#cfgForm').onsubmit = async (e) => {
     e.preventDefault(); const m = $('#fMsg');
@@ -165,13 +165,36 @@
         holdSlotOnError: $('#fHold').checked, autoRestartSlots: $('#fRestart').checked, priceRegister: Number($('#fPriceReg').value) || 0, priceSurvey: Number($('#fPriceSvy').value) || 0,
         bankBin: $('#fBank').value, bankLabel: bank && bank.value ? bank.textContent.replace(/\s*\(\d+\)$/, '') : '', bankAccount: $('#fAcc').value.trim(), bankHolder: $('#fHolder').value.trim().toUpperCase(),
         payExpireMin: Number($('#fPayExp').value) || 360, keepPasswordOnErrorMin: Number($('#fKeepPw').value) || 0, turnstileSiteKey: $('#fTsKey').value.trim(), turnstileSecret: $('#fTsSecret').value.trim(),
-        clearTurnstileSecret: $('#fTsClear').checked, banAfterFails: Number($('#fBanN').value) || 12, banMinutes: Number($('#fBanMin').value) || 60, requireCloudflare: $('#fReqCf').checked }, 'PATCH');
+        clearTurnstileSecret: $('#fTsClear').checked, payWebhookSecret: $('#fHook').value.trim(), clearPayWebhookSecret: $('#fHookClear').checked, banAfterFails: Number($('#fBanN').value) || 12, banMinutes: Number($('#fBanMin').value) || 60, requireCloudflare: $('#fReqCf').checked }, 'PATCH');
       msg(m, 'Đã lưu.', 'ok'); loadCfg();
     } catch (err) { msg(m, err.message, 'err'); }
   };
 
+  $('#fHookGen').onclick = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); const k = Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); $('#fHook').type = 'text'; $('#fHook').value = k; msg($('#fMsg'), 'Đã tạo khoá – chép sang SePay/Casso rồi bấm Lưu.', 'ok'); };
+
+  // ---------- giao dịch ngân hàng
+  const TXVI = { matched: ['✅ Khớp', 'pos'], partial: ['⚠ Chuyển thiếu', 'warn'], over: ['⚠ Chuyển dư', 'warn'], late: ['⚠ Đơn đã huỷ', 'neg'], unmatched: ['❓ Chưa khớp đơn', 'neg'] };
+  async function loadBankTx() {
+    const [{ tx }, { config: c }] = await Promise.all([api('/api/banktx'), api('/api/config')]);
+    $('#hookState').textContent = c.payWebhookSecretSet ? '● webhook đang bật' : '○ webhook chưa bật (Cài đặt → Khoá webhook)';
+    $('#banktx').innerHTML = tx.length ? '<table class="tbl"><tr><th>Lúc</th><th>Số tiền</th><th>Nội dung CK</th><th>Kết quả</th><th></th></tr>' + tx.map((t) => {
+      const [vi, cls] = TXVI[t.status] || [t.status, ''];
+      const act = t.handledAt ? '<span class="muted sm">đã xử lý</span>' : t.status === 'unmatched' ? `<button class="btn ghost sm" data-tx="${esc(t.txId)}" data-act="assign">Gán vào đơn</button>` : t.status !== 'matched' ? `<button class="btn ghost sm" data-tx="${esc(t.txId)}" data-act="handled">Đã xử lý</button>` : '';
+      return `<tr><td>${new Date(t.at).toLocaleString('vi-VN')}<br><span class="muted sm">${esc(t.provider)}</span></td><td class="pos">+${money(t.amount)}</td><td>${esc(t.content)}${t.orderId ? '<br><b>' + esc(t.orderId) + '</b>' : ''}</td><td class="${cls}">${vi}${t.note ? '<br><span class="muted sm">' + esc(t.note) + '</span>' : ''}</td><td>${act}</td></tr>`;
+    }).join('') + '</table>' : '<div class="hint">Chưa có giao dịch nào báo về.</div>';
+  }
+  $('#banktx').onclick = async (e) => {
+    const b = e.target.closest('[data-tx]'); if (!b) return;
+    try {
+      if (b.dataset.act === 'assign') { const id = prompt('Gán khoản tiền này vào mã đơn (ORD-YYYYMMDD-XXXX):'); if (!id) return; const r = await api('/api/banktx/assign', { txId: b.dataset.tx, orderId: id }); alert('Kết quả: ' + (TXVI[r.status] || [r.status])[0] + (r.note ? ' – ' + r.note : '')); }
+      if (b.dataset.act === 'handled') { const n = prompt('Ghi chú cách đã xử lý (vd: đã hoàn 20.000đ):', ''); if (n === null) return; await api('/api/banktx/handled', { txId: b.dataset.tx, note: n }); }
+      loadMoney(); loadOrders();
+    } catch (err) { alert(err.message); }
+  };
+
   // ---------- dòng tiền
   async function loadMoney() {
+    loadBankTx().catch(() => {});
     const { ledger, summary: S } = await api('/api/ledger');
     const k = (t, v, sub, cls) => `<div class="kpi ${cls || ''}"><span>${t}</span><b>${v}</b><small>${sub || ''}</small></div>`;
     $('#kpis').innerHTML = k('Hôm nay', money(S.today.in - S.today.out), `thu ${money(S.today.in)} · chi ${money(S.today.out)}`, 'a')
@@ -184,6 +207,7 @@
       + '<div class="legend"><i class="in"></i> Thu <i class="out"></i> Chi</div>';
     $('#tblMonths').innerHTML = '<table class="tbl"><tr><th>Tháng</th><th>Thu</th><th>Chi</th><th>Lãi</th></tr>' + S.months.map((x) => `<tr><td>${new Date(x.m).toLocaleDateString('vi-VN', { month: '2-digit', year: 'numeric' })}</td><td>${money(x.in)}</td><td>${money(x.out)}</td><td class="${x.net < 0 ? 'neg' : 'pos'}">${money(x.net)}</td></tr>`).join('') + '</table>';
     $('#todo').innerHTML = (S.receivable.n ? `<div class="todo warn">💳 ${S.receivable.n} đơn chưa thu ${money(S.receivable.amount)}: ${S.receivable.ids.map(esc).join(', ')}</div>` : '')
+      + (S.bankIssues && S.bankIssues.n ? `<div class="todo red">🏦 ${S.bankIssues.n} khoản tiền về cần xử lý (${money(S.bankIssues.amount)}) – xem bảng Tiền về qua ngân hàng bên dưới</div>` : '')
       + (S.refundDue.n ? `<div class="todo red">↩ ${S.refundDue.n} đơn đã thu nhưng đang lỗi – xử lý lại hoặc hoàn tiền: ${S.refundDue.ids.map(esc).join(', ')}</div>` : '')
       || '<div class="hint">Không có việc tồn đọng. 🎉</div>';
     $('#cats').innerHTML = Object.keys(S.categories).length ? '<table class="tbl">' + Object.entries(S.categories).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(c)}</td><td>${money(v)}</td></tr>`).join('') + '</table>' : '<div class="hint">Chưa có giao dịch tháng này.</div>';
