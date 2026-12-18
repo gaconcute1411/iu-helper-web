@@ -1,6 +1,7 @@
 'use strict';
-// Kiểm thử Việc 8: web khách đặt đăng ký theo CTĐT (4 bước + popup) trên Chrome THẬT (headless, CDP)
+// Kiểm thử Việc 8 + 10: web khách đặt đăng ký theo CTĐT (4 bước + popup) trên Chrome THẬT (headless, CDP)
 // với máy chủ THẬT (createServers) + slot giả đọc CTĐT xong ngay. Tiền về giả bằng webhook SePay như tests/unit_gio_api.js.
+// Việc 10: cách 2 "📷 Gửi ảnh CTĐT" – vẽ một bảng Xem CTĐT GIẢ thành ảnh PNG, tải lên, Tesseract thật đọc ngay trong trang.
 // Chạy: node tests/ui_gio.js   (Chrome: IU_CHROME hoặc /usr/bin/google-chrome; ảnh chụp: UI_SHOT_DIR, mặc định thư mục tạm)
 // Chỉ dữ liệu giả: MSSV, mật khẩu, CTĐT đều bịa.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), net = require('node:net');
@@ -39,6 +40,16 @@ const ROWS = [
   R('XY201IU', 'Môn thử trùng giờ A', 3, 2, 2), R('XY202IU', 'Môn thử trùng giờ B', 3, 2, 2), R('IS017IU', 'Thiết kế công việc (thử)', 3, 2, 2),
   R('IS054IU', 'Quản lý chất lượng (thử)', 3, 3, 1), R('IS057IU', 'Quản lý sản xuất (thử)', 3, 3, 1), R('IS080IU', 'Chuỗi cung ứng (thử)', 3, 3, 2), R('IS035IU', 'Mô phỏng (thử)', 3, 3, 2),
   R('IS090IU', 'Luận văn (thử) <b>x</b>', 10, 4, 2), R('PE015IU', 'Tự chọn thể chất (thử)', 2, 0, 0, '', 'FREE')
+];
+
+// Bảng Xem CTĐT GIẢ để vẽ thành ảnh cho cách "📷 Gửi ảnh CTĐT": [mã, tên, TC, năm, kỳ, nhóm tự chọn, cột Đã học]
+// IS020IU: ô Đã học ghi chữ lạ → đọc chưa chắc (⚠) để thử nút đổi trạng thái.
+const OROWS = [
+  ['MA001IU', 'Calculus 1 (test)', 4, 2025, 1, '', 'X'], ['PH013IU', 'Physics 1 (test)', 2, 2025, 1, '', 'X'], ['EN008IU', 'Listening AE1 (test)', 2, 2025, 1, '', 'EN008IU'],
+  ['IT064IU', 'Introduction to Computing (test)', 3, 2025, 2, '', 'X'], ['PH014IU', 'Physics 2 (test)', 2, 2025, 2, '', ''], ['MA003IU', 'Calculus 2 (test)', 4, 2025, 2, '', 'X'],
+  ['IS103IU', 'Deterministic Models in OR (test)', 3, 2026, 1, '', ''], ['IT069IU', 'Object-Oriented Programming (test)', 4, 2026, 1, '', ''], ['MA024IU', 'Differential Equations (test)', 4, 2026, 1, '', 'X'],
+  ['IS020IU', 'Engineering Drawing (test)', 3, 2026, 1, '', 'Pending review'], ['XY201IU', 'Clash Test A', 3, 2026, 2, '', ''], ['IS017IU', 'Work Design (test)', 3, 2026, 2, '0101', ''],
+  ['IS054IU', 'Quality Management (test)', 3, 2027, 1, '0202', ''], ['IS090IU', 'Thesis (test)', 10, 2029, 1, '', '']
 ];
 
 class FakeDriver {
@@ -122,7 +133,9 @@ const H = "const $=(s)=>document.querySelector(s),$$=(s)=>[...document.querySele
   const prof = fs.mkdtempSync(path.join(TMP, 'ui-gio-prof-'));
   const { proc, cdp } = await openChrome(prof);
   const reqs = [], logs = [], errors = [], netErrors = [];
-  cdp.on('Network.requestWillBeSent', (p) => reqs.push({ id: p.requestId, url: p.request.url, method: p.request.method, body: p.request.postData || '', has: !!p.request.hasPostData }));
+  const resps = new Map();
+  cdp.on('Network.requestWillBeSent', (p) => reqs.push({ id: p.requestId, url: p.request.url, method: p.request.method, body: p.request.postData || '', has: !!p.request.hasPostData, ct: String((p.request.headers || {})['Content-Type'] || (p.request.headers || {})['content-type'] || '') }));
+  cdp.on('Network.responseReceived', (p) => resps.set(p.requestId, { url: p.response.url, status: p.response.status }));
   cdp.on('Runtime.consoleAPICalled', (p) => logs.push(p.args.map((a) => a.value !== undefined ? String(a.value) : a.description || '').join(' ')));
   cdp.on('Runtime.exceptionThrown', (p) => errors.push((p.exceptionDetails.exception && p.exceptionDetails.exception.description) || p.exceptionDetails.text));
   cdp.on('Log.entryAdded', (p) => { if (p.entry.level === 'error') (p.entry.source === 'network' ? netErrors : errors).push(p.entry.text + ' ' + (p.entry.url || '')); });
@@ -174,6 +187,27 @@ const H = "const $=(s)=>document.querySelector(s),$$=(s)=>[...document.querySele
     await ev("clk('#cSubmit'); return true");
   };
   const tick = (code) => ev(`clk('#ctdtTable input[data-c="${code}"]'); return true`);
+  // Tải tệp vào ô chọn tệp như người dùng (CDP DOM.setFileInputFiles – tệp đi thẳng vào trang, không qua mạng)
+  const setFiles = async (sel, files) => {
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: sel });
+    await cdp.send('DOM.setFileInputFiles', { nodeId, files });
+  };
+  // Vẽ bảng Xem CTĐT GIẢ giống Edusoft (Tahoma 13px như trang thật, tiêu đề xanh) rồi chụp thành PNG
+  const ocrPng = async (file, rows) => {
+    const tr = rows.map((r, i) => `<tr><td>${i + 1}</td><td>${r[0]}</td><td class="l">${r[1]}</td><td>${r[2]}</td><td class="b">0</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td></tr>`).join('');
+    const html = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#fff;font:13px Tahoma,"DejaVu Sans",Verdana,sans-serif;color:#1d1d8f}table{border-collapse:collapse;margin:12px}' +
+      'th{background:#2d8ccd;color:#fff;font-weight:bold;padding:5px 9px;border:1px solid #fff}td{border:1px solid #9a9a9a;padding:3px 9px;text-align:center;background:#f8f8f8}td.l{text-align:left;min-width:320px}td.b{color:#0000c8}</style>' +
+      `<table id="t"><tr><th>STT</th><th>Mã môn học</th><th>Tên môn học</th><th>Số TC</th><th>Số TCHP</th><th>Năm</th><th>Học kỳ</th><th>BB tự chọn</th><th>Đã học</th></tr>${tr}</table>`;
+    await ev('window.__old = 1; return true').catch(() => {});
+    await cdp.send('Page.navigate', { url: 'data:text/html;charset=utf-8,' + encodeURIComponent(html) });
+    await waitFor("return !window.__old && !!document.getElementById('t')", 5000);
+    const b = await ev("const r=$('#t').getBoundingClientRect();return {w:Math.ceil(r.right+12),h:Math.ceil(r.bottom+12)}");
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: b.w, height: b.h, scale: 1 } });
+    fs.writeFileSync(file, Buffer.from(data, 'base64'));
+    return fs.statSync(file).size;
+  };
+  const gioRows = () => ev("const g=JSON.parse(sessionStorage.getItem('iu_gio')||'{}'); return g.rows||[]");
   const quoted = () => waitFor("return vis('#step-cart') && /\\d/.test(txt('#cartAmount')) && !txt('#cartAmount').includes('…')", 6000);
   const orderOf = (sid) => store.listOrders({ studentCode: sid }).slice(-1)[0];
   const SID1 = 'ITITIU25901', SID2 = 'ITITIU25902', SID3 = 'ITITIU25903';
@@ -185,10 +219,11 @@ const H = "const $=(s)=>document.querySelector(s),$$=(s)=>[...document.querySele
     await load('#reg');
     console.log('— Bước 1: Đọc CTĐT tự động');
     ok(await ev("return vis('#step-ctdt') && txt('#step-ctdt').includes('⭐ Đọc CTĐT tự động – tính năng độc quyền')"), 'thẻ "⭐ Đọc CTĐT tự động – tính năng độc quyền" hiện ở bước 1');
-    ok(await ev("return txt('#step-ctdt').includes('chỉ đọc trang Xem CTĐT') && txt('#step-ctdt').includes('📷 Gửi ảnh CTĐT – sắp có')"), 'giải thích chỉ đọc trang Xem CTĐT + dòng "📷 Gửi ảnh CTĐT – sắp có"');
+    ok(await ev("return txt('#step-ctdt').includes('chỉ đọc trang Xem CTĐT') && !txt('#step-ctdt').includes('sắp có') && vis('#ocrForm') && txt('#ocrForm').includes('📷 Gửi ảnh CTĐT')"), 'giải thích chỉ đọc trang Xem CTĐT + thẻ thứ hai "📷 Gửi ảnh CTĐT" (bỏ dòng "sắp có")');
+    ok(await ev("const a=$('#ctdtForm').getBoundingClientRect(), b=$('#ocrForm').getBoundingClientRect(); return Math.abs(a.top-b.top) < 4 && b.left > a.right"), '1280 px: hai thẻ ⭐ và 📷 nằm cạnh nhau');
     ok(await ev("return !vis('#step-table') && !vis('#step-cart') && !vis('#step-pay') && !vis('#regForm')"), 'các bước sau ẩn, form dán danh sách môn cũ đã bỏ');
     ok(await ev("return ['gen','svy','look'].every((t)=>!!$('#pane-'+t)) && !!$('#catList') && !!$('#svyForm')"), 'tab Xếp lịch, Khảo sát, Tra cứu vẫn còn');
-    ok(await ev("return [...document.querySelectorAll('link[rel=stylesheet],script[src]')].every((e)=>/\\?v=2\\.2\\.1$/.test(e.getAttribute('href')||e.getAttribute('src')))"), 'mọi tài nguyên có ?v=2.2.1');
+    ok(await ev("return [...document.querySelectorAll('link[rel=stylesheet],script[src]')].every((e)=>/\\?v=2\\.2\\.2$/.test(e.getAttribute('href')||e.getAttribute('src')))"), 'mọi tài nguyên có ?v=2.2.2');
     await shot('1-ctdt', '#pane-reg');
     await readCtdt(SID1, { delay: 2500 });
     ok(await waitFor("return vis('#cWait') && /Đang xếp hàng|Đang đọc CTĐT…/.test(txt('#cWait'))", 4000), 'đang đọc: hiện "Đang xếp hàng…/Đang đọc CTĐT…"');
@@ -317,6 +352,8 @@ const H = "const $=(s)=>document.querySelector(s),$$=(s)=>[...document.querySele
     await api(D, '/api/config', { ctdtReadEnabled: false }, { method: 'PATCH' });
     await freshSession(); await load('#reg');
     ok(await ev("return !vis('#ctdtForm') && vis('#ctdtOff')"), 'ctdtRead=false → ẩn thẻ đọc CTĐT, báo tạm tắt');
+    ok(await ev("return vis('#ocrForm') && !$('#oSubmit').disabled && txt('#ctdtOff').includes('📷 Gửi ảnh CTĐT')"), 'ctdtRead=false → thẻ 📷 Gửi ảnh CTĐT vẫn dùng được (chỉ ẩn thẻ đọc tự động)');
+    await shot('1e-tu-dong-tat', '#step-ctdt');
     await api(D, '/api/config', { ctdtReadEnabled: true }, { method: 'PATCH' });
 
     // ================= Kịch bản B (1280 px): trùng giờ, F5, phiên CTĐT hết hạn, hết hạn thanh toán =================
@@ -368,6 +405,92 @@ const H = "const $=(s)=>document.querySelector(s),$$=(s)=>[...document.querySele
     await ev("clk('#closedBack'); return true");
     ok(await waitFor("return vis('#step-cart')", 3000), 'Q1: nút quay lại giỏ');
     await api(D, '/api/config', { pricePerCourse: PRICE }, { method: 'PATCH' });
+
+    // ================= Kịch bản D (1280 px): 📷 Gửi ảnh CTĐT – OCR trên máy khách, đặt đơn tới hết =================
+    console.log('— Gửi ảnh CTĐT: máy chủ phục vụ bộ đọc ảnh');
+    {
+      const g = async (u) => { const r = await fetch(`http://127.0.0.1:${P}${u}`); return { s: r.status, t: r.headers.get('content-type'), c: r.headers.get('cache-control'), csp: r.headers.get('content-security-policy'), n: (await r.arrayBuffer()).byteLength }; };
+      const w = await g('/vendor/ocr/tesseract-core-lstm.wasm'), td = await g('/vendor/ocr/eng.traineddata'), js = await g('/vendor/ocr/tesseract.min.js'), wk = await g('/vendor/ocr/worker.min.js');
+      ok(w.s === 200 && w.t === 'application/wasm' && td.s === 200 && td.t === 'application/octet-stream' && /^application\/javascript/.test(js.t) && wk.s === 200, '/vendor/ocr/: wasm → application/wasm, traineddata → application/octet-stream, js đúng kiểu');
+      ok([w, td, js, wk].every((x) => x.c === 'public, max-age=604800'), 'bộ đọc ảnh: Cache-Control public, max-age=604800');
+      const no = await Promise.all(['/vendor/ocr/ocr.js', '/vendor/ocr/../common.js', '/vendor/ocr/%2e%2e/edusoft.js', '/vendor/ocr/', '/vendor/manifest.json', '/schedule/vendor/tesseract.min.js', '/vendor/ocr/eng.traineddata.gz', '/edusoft.js', '/manifest.json'].map((u) => g(u)));
+      ok(no.every((x) => x.s === 404), 'chỉ đúng các tệp bộ đọc ảnh – không lộ tệp nào khác của extension/');
+      const csp = (await g('/')).csp || '';
+      ok(/script-src 'self' 'wasm-unsafe-eval'/.test(csp) && /worker-src 'self'/.test(csp) && !/'unsafe-eval'/.test(csp) && csp.split(';').filter((d) => d.includes('blob:')).every((d) => d.trim().startsWith('img-src')) && /object-src 'none'/.test(csp), `CSP chỉ thêm 'wasm-unsafe-eval' + worker-src 'self' (không 'unsafe-eval'): ${csp}`);
+    }
+    console.log('— Gửi ảnh CTĐT: 1280 px, Tesseract thật trong trang');
+    const SID4 = 'ITITIU25904', D7 = vnDay(18), png = path.join(dir, 'ctdt-gia.png');
+    const pngSize = await ocrPng(png, OROWS);
+    fs.copyFileSync(png, path.join(SHOT, 'ctdt-gia-de-ocr.png'));         // ảnh bảng CTĐT giả đã tải lên (để xem lại)
+    await load('#reg'); await freshSession(); await load('#reg');
+    ok(await ev("return vis('#ocrForm') && txt('#ocrForm').includes('Ảnh chỉ được đọc trên máy bạn, không gửi lên máy chủ.') && vis('#oSid')"), 'thẻ 📷: "Ảnh chỉ được đọc trên máy bạn, không gửi lên máy chủ." + ô MSSV');
+    ok(await ev("const f=$('#oFiles'); return f.type==='file' && f.multiple && f.accept==='image/*'"), 'ô chọn ảnh: image/*, chọn nhiều ảnh');
+    await shot('1c-gui-anh', '#step-ctdt');
+    await ev("clk('#theme'); return true"); await shot('1c-gui-anh-toi', '#step-ctdt'); await ev("clk('#theme'); return true");
+    await ev("clk('#oSubmit'); return true");
+    ok(await ev("return txt('#oMsg').includes('MSSV chưa đúng dạng')"), 'chưa nhập MSSV → báo lỗi');
+    await ev("setv('#oSid', 'ititiu25904'); clk('#oSubmit'); return true");
+    ok(await ev("return txt('#oMsg').includes('Chọn ít nhất 1 ảnh')"), 'chưa chọn ảnh → báo lỗi');
+    const notImg = path.join(dir, 'khong-phai-anh.txt'); fs.writeFileSync(notImg, 'không phải ảnh');
+    await setFiles('#oFiles', [notImg]);
+    ok(await waitFor("return txt('#oMsg').includes('Chỉ nhận tệp ảnh') && !$$('#oList .oi').length", 3000), 'tệp không phải ảnh → từ chối');
+    await setFiles('#oFiles', [png]);
+    ok(await waitFor("return $$('#oList .oi').length===1 && txt('#oSubmit')==='📷 Đọc 1 ảnh CTĐT' && txt('#oList').includes('ctdt-gia.png')", 3000), 'chọn ảnh → danh sách 1 ảnh, nút "📷 Đọc 1 ảnh CTĐT"');
+    const reqFrom = reqs.length, tOcr = Date.now();
+    await ev("clk('#oSubmit'); return true");
+    ok(await waitFor("return $$('#oList .oi.run').length===1 && $('#oSubmit').disabled && $('#oSid').disabled", 5000), 'đang đọc: tiến độ từng ảnh, khoá form');
+    await waitFor("return /Đang đọc… \\d+%/.test(txt('#oList'))", 30000);
+    await shot('1d-dang-doc-anh', '#ocrForm');
+    ok(await waitFor("return vis('#step-table') && $$('#ctdtTable tbody tr').length > 3", 120000), `đọc ảnh xong → sang bảng môn (${Date.now() - tOcr} ms)`);
+    const orows = await gioRows(), oby = new Map(orows.map((r) => [r.code, r]));
+    const okCodes = OROWS.filter((r) => oby.has(r[0])).length;
+    ok(okCodes === OROWS.length && orows.length === OROWS.length, `đọc đúng ${okCodes}/${OROWS.length} mã, không thừa (${orows.map((r) => r.code).join(' ')})`);
+    ok(OROWS.filter((r) => r[6] !== 'Pending review').every((r) => oby.get(r[0]) && oby.get(r[0]).done === (r[6] !== '')), 'cột Đã học: "X" và mã môn → đã học, trống → chưa học');
+    ok(OROWS.every((r) => oby.get(r[0]) && oby.get(r[0]).tc === r[2]), 'Số TC đúng mọi môn (kể cả Thesis 10 TC)');
+    ok(oby.get('IS020IU') && oby.get('IS020IU').sure === false && OROWS.filter((r) => r[0] !== 'IS020IU').every((r) => oby.get(r[0]).sure === true), 'chỉ IS020IU (ô Đã học có chữ lạ) là ⚠ chưa chắc');
+    ok(await ev(`return txt('#ctdtMeta').includes('${SID4}') && txt('#ctdtMeta').includes('K25') && txt('#ctdtMeta').includes('📷 từ ảnh') && txt('#gioNote').includes('📷 Đã đọc ${OROWS.length} môn từ ảnh')`), 'đầu bảng: MSSV, K25, "📷 từ ảnh"; ghi chú số môn đọc được');
+    ok(await ev("return vis('#ocrLegend') && txt('#ocrLegend').includes('⚠ 1 môn') && !!$('#ctdtTable tr.is-unsure button[data-tg=IS020IU]') && txt('#ctdtTable tr.is-unsure').includes('⚠')"), '⚠ ở dòng chưa chắc + chú thích cách sửa');
+    ok(await ev("return !!$('#ctdtTable input[data-c=IS020IU]')"), 'IS020IU (chưa chắc, đang là Chưa học) vẫn tích được');
+    await ev("clk('#ctdtTable button[data-tg=IS020IU]'); return true");
+    ok(await ev("const r=$('#ctdtTable button[data-tg=IS020IU]').closest('tr'); return r.classList.contains('is-done') && !r.querySelector('input') && txt('#ctdtMeta').includes('đã học 7/14')"), 'bấm ⚠ → đổi thành Đã học (vẫn hiện ở lọc "Chưa học" để sửa lại), bỏ ô tích');
+    await ev("clk('#ctdtTable button[data-tg=IS020IU]'); return true");
+    ok(await ev("return !!$('#ctdtTable input[data-c=IS020IU]') && txt('#ctdtMeta').includes('đã học 6/14') && JSON.parse(sessionStorage.getItem('iu_gio')).rows.find((r)=>r.code==='IS020IU').done===false"), 'bấm lần nữa → Chưa học; lưu vào phiên');
+    ok(await ev("return $$('#ctdtTable input[data-c]').every((i)=>!i.checked) && !vis('#toCart')"), 'bấm ⚠ không tích nhầm môn');
+    await tick('IS103IU');
+    await ev("setv('#improve', 'MA001IU'); return true");
+    ok(await ev("return vis('#improveOcr') && txt('#improveOcr').includes('tính giá như môn thường') && !vis('#improveErr') && txt('#toCart')==='→ 2 môn · 7 TC'"), 'CTĐT từ ảnh: ghi chú môn cải thiện tính giá môn thường cạnh ô cải thiện');
+    await shot('2b-bang-mon-tu-anh', '#step-table');
+    await ev("clk('#theme'); return true"); await shot('2b-bang-mon-tu-anh-toi', '#step-table'); await ev("clk('#theme'); return true");
+    await ev("clk('#toCart'); return true");
+    ok(await quoted(), 'giỏ (CTĐT từ ảnh) có báo giá');
+    ok(await ev(`return txt('#cartAmount') === ${JSON.stringify(money(2 * PRICE))} && txt('#cartAuto').includes('MA001IU') && txt('#cartAuto').includes('CTĐT gửi bằng ảnh nên máy chưa xác nhận được là môn đã học')`), 'máy chủ tính MA001IU (cải thiện) giá môn thường, web nói rõ vì gửi bằng ảnh');
+    await ev(`setv('#regDate', ${JSON.stringify(D7)}); return true`);
+    await waitFor("return !$('#confirmDate').disabled", 4000);
+    await ev("clk('#confirmDate'); clk('#toPay'); return true");
+    ok(await waitFor("return vis('#payForm')", 4000), 'sang thanh toán');
+    ok(await ev(`return !vis('#pHeld') && vis('#pPwBox') && vis('#pSidBox') && $('#pSid').value===${JSON.stringify(SID4)} && vis('#pPass') && vis('#pPass2')`), 'thanh toán (CTĐT từ ảnh): hỏi MSSV (điền sẵn để kiểm) + mật khẩu 2 lần');
+    await shot('4g-thanh-toan-tu-anh', '#step-pay');
+    await elapsedOk();
+    await ev("clk('#pConsent'); clk('#paySubmit'); return true");
+    ok(await waitFor("return txt('#pMsg').includes('Nhập mật khẩu Edusoft')", 3000), 'thiếu mật khẩu → báo lỗi, không gửi');
+    await ev(`setv('#pPass', ${JSON.stringify(PW)}); setv('#pPass2', ${JSON.stringify(PW + 'x')}); clk('#paySubmit'); return true`);
+    ok(await waitFor("return txt('#pMsg').includes('chưa khớp')", 3000), 'hai lần mật khẩu không khớp → báo lỗi');
+    await ev(`setv('#pPass', ${JSON.stringify(PW)}); setv('#pPass2', ${JSON.stringify(PW)}); clk('#paySubmit'); return true`);
+    ok(await waitFor("return vis('#payBox') && !!$('#payBox .qr svg')", 8000), 'tạo đơn → QR');
+    const co = reqs.filter((r) => /\/api\/checkout$/.test(r.url)).pop();
+    ok(!!co && resps.get(co.id) && resps.get(co.id).status === 201, 'POST /api/checkout → 201');
+    const o4 = orderOf(SID4);
+    ok(!!o4 && o4.price === 2 * PRICE && o4.cart.length === 2 && o4.cart.every((c) => c.kind === 'main') && o4.regDate === D7 && ket.has(o4.id), 'đơn thật: 2 môn đều tính môn chính (MA001IU không xác nhận được qua ảnh), đúng ngày, mật khẩu trong két');
+    await pay(o4.id, 100000);
+    ok(await waitFor(`return txt('#payBox').includes(${JSON.stringify('còn thiếu ' + money(2 * PRICE - 100000))})`, 4500), 'nhận một phần → còn thiếu');
+    await pay(o4.id, 2 * PRICE - 100000);
+    ok(await waitFor(`return vis('#paidPopup') && txt('#paidPopup').includes(${JSON.stringify(o4.id)}) && txt('#ppAmt')===${JSON.stringify(money(2 * PRICE))}`, 4500), 'đủ tiền → popup thanh toán thành công');
+    await ev("clk('#ppClose'); return true");
+    for (const r of reqs.slice(reqFrom)) if (r.has && !r.body) { try { r.body = (await cdp.send('Network.getRequestPostData', { requestId: r.id })).postData || ''; } catch (_) {} }
+    const sent = reqs.slice(reqFrom).filter((r) => r.method !== 'GET');
+    ok(sent.length >= 3 && sent.every((r) => r.body.length < 8000 && !/multipart/i.test(r.ct) && !/iVBORw0KGgo|\x89PNG|data:image/.test(r.body)), `ảnh (${pngSize} byte) không bao giờ gửi lên máy chủ: ${sent.length} yêu cầu gửi đi, lớn nhất ${Math.max(...sent.map((r) => r.body.length))} byte, không multipart`);
+    ok(reqs.slice(reqFrom).some((r) => /\/vendor\/ocr\/tesseract\.min\.js$/.test(r.url)) && reqs.every((r) => !/\/vendor\/ocr\//.test(r.url) || r.method === 'GET'), 'bộ đọc ảnh tải từ /vendor/ocr/ của chính trang');
+    ok(await ev("const a=JSON.stringify(Object.assign({}, localStorage))+JSON.stringify(Object.assign({}, sessionStorage)); return a.length < 20000 && !a.includes('iVBORw0KGgo') && !a.includes('Pending review')"), 'không lưu ảnh hay chữ OCR thô vào bộ nhớ trình duyệt');
 
     // ================= Kịch bản C (375 px): cả luồng trên điện thoại =================
     console.log('— Điện thoại 375 px');
@@ -430,6 +553,23 @@ const H = "const $=(s)=>document.querySelector(s),$$=(s)=>[...document.querySele
     ok(await waitFor("return txt('#lookOut').includes('Đã huỷ') && txt('#lookOut').includes('đã xoá')", 5000) && store.getOrder(o3.id).status === 'cancelled' && !ket.has(o3.id), '"Xoá mật khẩu và huỷ đơn" → huỷ đơn, xoá két');
     const badW = widths.filter(([, v]) => !v).map(([n]) => n);
     ok(!badW.length, `[8] 375 px: không có thanh cuộn ngang ở mọi bước${badW.length ? ' – lỗi ở: ' + badW.join(', ') : ''}`);
+
+    console.log('— Gửi ảnh CTĐT trên điện thoại 375 px');
+    await freshSession(); await load('#reg');
+    ok(await ev("const a=$('#ctdtForm').getBoundingClientRect(), b=$('#ocrForm').getBoundingClientRect(); return b.top > a.bottom && vis('.or')"), '375 px: hai thẻ xếp dọc, giữa có "hoặc"');
+    ok(await noHScroll(), '375 px: bước 1 hai thẻ không có thanh cuộn ngang');
+    await shot('1c-gui-anh', '#ocrForm');
+    await ev("setv('#oSid', 'ITITIU25905'); return true");
+    await setFiles('#oFiles', [png]);
+    await waitFor("return $$('#oList .oi').length===1", 3000);
+    ok(await noHScroll(), '375 px: danh sách ảnh không tràn ngang');
+    await shot('1c-gui-anh-da-chon', '#ocrForm');
+    await ev("clk('#oSubmit'); return true");
+    ok(await waitFor("return vis('#step-table') && $$('#ctdtTable tbody tr').length > 3", 120000), '375 px: đọc ảnh xong → bảng môn');
+    const m375 = await ev("return { w: document.documentElement.scrollWidth, b: document.body.scrollWidth, iw: innerWidth, tg: vis('#ctdtTable button[data-tg=IS020IU]'), lg: vis('#ocrLegend'), codes: JSON.parse(sessionStorage.getItem('iu_gio')).rows.map((r)=>r.code+(r.sure?'':'⚠')).join(' ') }");
+    ok(m375.tg && m375.lg, `375 px: bảng môn từ ảnh có ⚠ (${m375.codes})`);
+    ok(await noHScroll(), `375 px: bảng môn từ ảnh không tràn ngang (${m375.w}/${m375.b}/${m375.iw})`);
+    await shot('2b-bang-mon-tu-anh', '#step-table');
 
     // ================= Không lộ mật khẩu =================
     console.log('— Không lộ mật khẩu');

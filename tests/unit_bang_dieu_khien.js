@@ -229,7 +229,7 @@ const throwsSync = (fn, re) => { try { fn(); } catch (e) { return re.test(e.mess
     const html = fs.readFileSync(path.join(APP, 'public', 'index.html'), 'utf8');
     ok(html.includes('id="noClassWarn"') && html.includes('id="cartBanner"'), 'index.html có chỗ cho hai cảnh báo đỏ');
     ok(html.includes('id="fPrecheck"> Kiểm tra mật khẩu lúc 20:00 hôm trước ngày đăng ký</label>') && !html.includes('Kiểm tra trước (báo giá'), 'Nh2: nhãn công tắc kiểm tra mật khẩu 20:00 đúng nghĩa');
-    ok(/id="fCtdtRead"> Cho khách để máy chủ đọc CTĐT hộ <span[^>]*>\(tắt = web ngưng nhận đơn đăng ký mới/.test(html), 'Nh11: ghi rõ tắt Đọc CTĐT là ngưng nhận đơn');
+    ok(/id="fCtdtRead"> Cho khách để máy chủ đọc CTĐT hộ <span[^>]*>\(tắt = khách vẫn đặt được bằng cách gửi ảnh chụp CTĐT/.test(html), 'ghi rõ tắt Đọc CTĐT tự động thì khách vẫn đặt bằng ảnh CTĐT');
     ok(html.includes('id="rerunWrong"') && /api\('\/api\/orders\/rerun-wrong-date'/.test(js) && /confirm\('Đưa các đơn "Sai ngày" có ngày đăng ký HÔM NAY/.test(js), 'Nh5: nút "Chạy lại các đơn Sai ngày hôm nay" có hỏi xác nhận');
     ok(/passwordWhere === 'ket' \? ' · 🔑 có mật khẩu \(két\)'/.test(js), 'Nh1: bảng điều khiển ghi "(két)"');
   } finally { await srv.close(); }
