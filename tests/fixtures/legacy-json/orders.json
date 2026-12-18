@@ -1,0 +1,148 @@
+[
+ {
+  "id": "ORD-20261218-2C81",
+  "kind": "survey",
+  "studentCode": "ITITIU24005",
+  "contact": "",
+  "note": "",
+  "rawPlanText": "",
+  "parsedPlan": [],
+  "requireClass": "",
+  "scheduledAt": null,
+  "saveMode": "auto",
+  "autoReplan": false,
+  "surveyKinds": [
+   "service"
+  ],
+  "surveyYear": "",
+  "surveySem": "",
+  "source": "manual",
+  "invite": "IU-XYRR4U-9A13",
+  "lookupHash": "",
+  "attempt": 1,
+  "status": "queued",
+  "slotId": null,
+  "needPassword": false,
+  "savedCourses": [],
+  "missingCourses": [],
+  "surveyResult": [],
+  "errorReason": "",
+  "resolveNote": "",
+  "evidenceFile": "",
+  "logs": [
+   "Tạo đơn (bảng điều khiển)."
+  ],
+  "createdAt": 1797579279237,
+  "updatedAt": 1797579279237,
+  "finishedAt": null,
+  "price": 0,
+  "payStatus": "unpaid",
+  "paidAmount": 0,
+  "payMethod": "",
+  "paidAt": null,
+  "payNote": ""
+ },
+ {
+  "id": "ORD-20261218-3D77",
+  "kind": "register",
+  "studentCode": "ITITIU24007",
+  "contact": "",
+  "note": "",
+  "rawPlanText": "IS103IU: 01 | 02",
+  "parsedPlan": [
+   {
+    "code": "IS103IU",
+    "name": "",
+    "options": [
+     {
+      "group": "01",
+      "tth": "",
+      "sessions": [],
+      "classCode": ""
+     },
+     {
+      "group": "02",
+      "tth": "",
+      "sessions": [],
+      "classCode": ""
+     }
+    ]
+   }
+  ],
+  "requireClass": "",
+  "scheduledAt": null,
+  "saveMode": "auto",
+  "autoReplan": true,
+  "surveyKinds": [],
+  "surveyYear": "",
+  "surveySem": "",
+  "source": "manual",
+  "invite": "",
+  "lookupHash": "",
+  "attempt": 1,
+  "status": "queued",
+  "slotId": null,
+  "needPassword": false,
+  "savedCourses": [],
+  "missingCourses": [],
+  "surveyResult": [],
+  "errorReason": "",
+  "resolveNote": "",
+  "evidenceFile": "",
+  "logs": [
+   "Tạo đơn (bảng điều khiển)."
+  ],
+  "createdAt": 1797579279240,
+  "updatedAt": 1797579279240,
+  "finishedAt": null,
+  "price": 0,
+  "payStatus": "unpaid",
+  "paidAmount": 0,
+  "payMethod": "",
+  "paidAt": null,
+  "payNote": ""
+ },
+ {
+  "id": "ORD-20261218-3CF6",
+  "kind": "survey",
+  "studentCode": "ITITIU24008",
+  "contact": "",
+  "note": "",
+  "rawPlanText": "",
+  "parsedPlan": [],
+  "requireClass": "",
+  "scheduledAt": null,
+  "saveMode": "auto",
+  "autoReplan": false,
+  "surveyKinds": [
+   "service"
+  ],
+  "surveyYear": "",
+  "surveySem": "",
+  "source": "manual",
+  "invite": "",
+  "lookupHash": "",
+  "attempt": 1,
+  "status": "done",
+  "slotId": null,
+  "needPassword": false,
+  "savedCourses": [],
+  "missingCourses": [],
+  "surveyResult": [],
+  "errorReason": "",
+  "resolveNote": "",
+  "evidenceFile": "",
+  "logs": [
+   "Tạo đơn (bảng điều khiển)."
+  ],
+  "createdAt": 1797579279242,
+  "updatedAt": 1797579279243,
+  "finishedAt": null,
+  "price": 15000,
+  "payStatus": "paid",
+  "paidAmount": 15000,
+  "payMethod": "ck",
+  "paidAt": 1797579279242,
+  "payNote": ""
+ }
+]
