@@ -1,5 +1,5 @@
 // IU Helper – nền: hẹn giờ đăng ký, mở trang Edusoft một lần, khởi động chế độ lấy lớp.
-importScripts("common.js", "roadmap.js", "survey/ratings.js");
+importScripts("common.js", "roadmap.js");
 const DK_URL = "https://edusoftweb.hcmiu.edu.vn/Default.aspx?page=dkmonhoc";
 
 async function arm(mode, codes, only) {
@@ -293,10 +293,7 @@ async function slotDispatchSurvey(payload = {}) {
   const kinds = (payload.kinds || []).filter((k) => SLOT_QATO_START[k]);
   const sid = String(payload.sid || "").toUpperCase();
   if (!kinds.length || !/^[A-Z]{4,8}\d{4,6}$/.test(sid)) return { ok: false, error: "Đơn khảo sát thiếu MSSV hoặc loại phiếu." };
-  let surveyRatings;
-  try { surveyRatings = iuSurveyRatings.validate(payload.surveyRatings); }
-  catch (err) { return { ok: false, error: err.message }; }
-  const cfg = { surveyRatings, active: true, justFinished: false, year: String(payload.year || ""), sem: String(payload.sem || "1"), sid, queue: [],
+  const cfg = { active: true, justFinished: false, year: String(payload.year || ""), sem: String(payload.sem || "1"), sid, queue: [],
     par: Math.min(3, Math.max(1, Number(payload.par) || 2)), kinds, ki: 0, log: [], fy: null, fyApply: false, doneSids: [], doneTotal: 0, slotJob: payload.jobId || "" };
   await chrome.storage.local.set({ autoSurvey: cfg });
   const url = SLOT_QATO_START[kinds[0]];

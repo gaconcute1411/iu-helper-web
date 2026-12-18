@@ -249,7 +249,7 @@
 <section class="pane" id="pane-svy">
   <div class="hero blue">
     <div class="hero-ic">⭐</div>
-    <div class="hero-tx"><div class="h">Khảo sát trên qato</div><div class="s">Đánh giá môn học, Chất lượng dịch vụ, Sinh viên năm nhất – dùng mức của chính sinh viên</div></div>
+    <div class="hero-tx"><div class="h">Khảo sát trên qato</div><div class="s">Đánh giá môn học, Chất lượng dịch vụ, Sinh viên năm nhất – một lần bấm cho cả hàng đợi MSSV</div></div>
   </div>
   <div class="form card">
     <div class="svk"><div class="muted sm">Làm những phiếu nào</div>
@@ -262,16 +262,12 @@
         <label>Học kỳ<select id="sSem"><option>1</option><option>2</option><option>3</option></select></label></div>
       <datalist id="yearList"><option value="2026-2027"><option value="2027-2028"><option value="2028-2029"><option value="2029-2030"></datalist>
     </div>
-    <label>Mã số sinh viên<input id="sSid" maxlength="20" spellcheck="false" placeholder="MSSV của bạn"></label>
-      <div class="f2"><label>Mức đánh giá của bạn<select id="sRating" required><option value="">Chọn 1–5</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
-        <label>Mức đồng ý của bạn<select id="sAgreement" required><option value="">Chọn mức đồng ý</option><option value="1">1 – Hoàn toàn không đồng ý</option><option value="2">2 – Không đồng ý</option><option value="3">3 – Trung lập</option><option value="4">4 – Đồng ý</option><option value="5">5 – Hoàn toàn đồng ý</option></select></label></div>
-      <label>Mức riêng theo môn (không bắt buộc, mỗi dòng một mã = mức)<textarea id="sByCourse" rows="3" maxlength="1000" spellcheck="false" placeholder="IT079IU = 3"></textarea></label>
-      <label class="chk"><input type="checkbox" id="sRatingConfirmed" required> Tôi xác nhận đây là đánh giá của chính tôi.</label>
+    <label>Mã số sinh viên <span class="muted sm">(nhiều mã: mỗi dòng một mã – xong mã này tự làm mã kế tiếp)</span><textarea id="sSid" class="svq" spellcheck="false" placeholder="Mỗi dòng một MSSV"></textarea></label>
     <label id="sParBox">Chạy song song (phiếu môn học)<select id="sPar"><option value="1">1 giảng viên một lúc</option><option value="2" selected>2 khung cùng lúc</option><option value="3">3 khung cùng lúc</option></select></label>
     <details class="fold" id="fyFold">
       <summary>🎓 Phiếu năm nhất – câu hỏi về bạn <span class="muted sm">(không bắt buộc)</span></summary>
       <div class="form">
-        <div class="hint" style="margin-top:0">Phần đánh giá chỉ dùng mức bạn đã chọn. Ba câu dưới là thông tin thật của bạn nên chỉ điền đúng như bạn chọn ở đây – để trống thì để trống trên phiếu (qato không bắt buộc). Chỉ áp dụng khi chạy <b>một</b> MSSV: tiện ích không điền thông tin của mình cho người khác.</div>
+        <div class="hint" style="margin-top:0">Phần đánh giá (thang 1–5) tiện ích điền 4–5. Ba câu dưới là thông tin thật của bạn nên chỉ điền đúng như bạn chọn ở đây – để trống thì để trống trên phiếu (qato không bắt buộc). Chỉ áp dụng khi chạy <b>một</b> MSSV: tiện ích không điền thông tin của mình cho người khác.</div>
         <div class="muted sm" style="margin-top:6px">Biết đến IU qua kênh nào <span id="fyChN">(tối đa 3)</span></div>
         <div class="opts" id="fyCh">
           <label class="chk"><input type="checkbox" value="search"> Tìm kiếm trên mạng</label>
@@ -297,7 +293,7 @@
     </details>
     <div class="row"><button class="btn green wide" id="sStart">▶ Bắt đầu</button><button class="btn red" id="sStop">⏹ Dừng</button></div>
     <div id="sProg" class="hint"></div>
-    <div class="hint">Câu đánh giá dùng mức đã xác nhận; tiện ích không tự ghi nội dung góp ý. Phiếu đã làm hoặc đợt đang đóng thì tự bỏ qua và ghi lại. Nếu qato bắt buộc một câu hỏi thông tin về bạn, tiện ích dừng, tô đỏ câu đó để bạn tự chọn rồi bấm ▶ Tiếp tục trên trang. Các khung gửi phiếu cách nhau ít nhất 1,5 giây.</div>
+    <div class="hint">Câu đánh giá được chọn mức 4–5; phiếu môn học ghi “Không” ở ô góp ý. Phiếu đã làm hoặc đợt đang đóng thì tự bỏ qua và ghi lại. Nếu qato bắt buộc một câu hỏi thông tin về bạn, tiện ích dừng, tô đỏ câu đó để bạn tự chọn rồi bấm ▶ Tiếp tục trên trang. Các khung gửi phiếu cách nhau ít nhất 1,5 giây.</div>
   </div>
 </section>
 
@@ -313,7 +309,6 @@
 <script src="common.js"></script>
 <script src="roadmap.js"></script>
 <script src="reg-blackbox.js"></script>
-<script src="survey/ratings.js"></script>
 <script src="popup.js"></script>
 <script src="roadmap-ui.js"></script>
 <script src="schedule/ocr.js"></script>

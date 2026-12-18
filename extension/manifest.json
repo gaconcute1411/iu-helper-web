@@ -58,7 +58,6 @@
         "https://qato.hcmiu.edu.vn/*"
       ],
       "js": [
-        "survey/ratings.js",
         "survey/page_runner.js"
       ],
       "run_at": "document_idle",

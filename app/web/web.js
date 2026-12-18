@@ -201,17 +201,6 @@
   function saved(r, kind) { const list = store.get('iu_orders', []).filter((x) => x.id !== r.id); list.unshift({ id: r.id, token: r.token, kind, at: Date.now(), sid: r.order && r.order.studentCode }); store.set('iu_orders', list.slice(0, 20)); }
 
   // ---------- KHẢO SÁT HỘ
-  function surveyByCourse(raw) {
-    const entries = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    if (entries.length > 30) throw new Error('Chỉ nhập tối đa 30 mã môn.');
-    const out = {};
-    for (const line of entries) {
-      const m = /^([a-z]{2,8}\d{2,5}[a-z]{0,4})\s*=\s*([1-5])$/i.exec(line);
-      if (!m || Object.hasOwn(out, m[1].toUpperCase())) throw new Error('Mã môn trùng hoặc sai dạng, ví dụ IT079IU = 3.');
-      out[m[1].toUpperCase()] = Number(m[2]);
-    }
-    return out;
-  }
   const freshYY = () => { const d = new Date(); return String((d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1) % 100).padStart(2, '0'); };
   $('#sSid').oninput = () => { const yy = ($('#sSid').value.toUpperCase().match(/^[A-Z]{4,8}(\d{2})\d{2,4}$/) || [])[1]; const f = yy === freshYY(); $('#skFirstHint').textContent = f ? `(MSSV khoá K${yy} – năm nhất)` : ''; if (f) $('#skFirst').checked = true; };
   $('#skCourse').onchange = () => { $('#sCourseBox').hidden = !$('#skCourse').checked; };
@@ -226,7 +215,6 @@
     const btn = $('#sSubmit'); btn.disabled = true; msg(m, 'Đang gửi…');
     try {
       const r = await api('/api/orders', { kind: 'survey', invite: $('#sInvite').value.trim(), studentCode: $('#sSid').value.trim(), surveyKinds: kinds, surveyYear: $('#sYear').value.trim(), surveySem: $('#sSem').value,
-        surveyRatings: { rating: Number($('#sRating').value), agreement: Number($('#sAgreement').value), byCourse: surveyByCourse($('#sByCourse').value), confirmed: $('#sRatingConfirmed').checked },
         consent: true, website: $('#sWeb').value, elapsed: Date.now() - T0, turnstile: tsToken('sTs') });
       saved(r, 'survey'); msg(m, ''); $('#svyForm').insertAdjacentHTML('beforeend', doneCard(r));
       if (r.order.payment) showPay(r.order);
