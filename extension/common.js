@@ -197,7 +197,7 @@ function iuMergeSessions(ss) {
 // ---------------- Đọc bảng lớp chép từ Edusoft (giống cách IUGen) ----------------
 // Bôi đen các dòng lớp trên trang Đăng ký môn học → Ctrl+C → dán. Chịu được cả 2 kiểu hiển thị
 // lớp 2 buổi: (a) 2 dòng riêng, (b) 1 ô có xuống dòng. Trả về { pool: {MÃMÔN: [lớp]}, count, errors }.
-const IU_CODE_RE = /^[A-Z]{2,5}\d{3}[A-Z]{0,3}$/;
+const IU_CODE_RE = /^[A-Z]{2,5}\d{3,4}[A-Z]{0,3}$/;
 function iuParseClassTable(text) {
   const pool = {}, errors = [];
   const isDay = (t) => !!iuNormDay(t) && !/^\d+$/.test(t);
