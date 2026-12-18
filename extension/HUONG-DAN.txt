@@ -61,7 +61,7 @@ TỰ ĐĂNG NHẬP (không bắt buộc)
 KHẢO SÁT (tab ⭐ Khảo sát, trên qato.hcmiu.edu.vn)
 - Chọn loại phiếu: Đánh giá môn học (từng giảng viên, 2–3 khung cùng lúc) · Chất lượng dịch vụ · Sinh viên năm nhất.
   Nhiều MSSV: mỗi dòng một mã – làm xong các phiếu của mã này thì tự sang mã kế tiếp. MSSV khoá năm nhất được tự đánh dấu.
-- Câu đánh giá (thang 1–5) được chọn mức 4–5. Phiếu đã làm, đợt đang đóng, hoặc qato từ chối MSSV → tự bỏ qua và ghi lý do;
+- Câu đánh giá dùng mức 1–5 đã chọn, mỗi lần một MSSV. Không tự điền góp ý. Phiếu đã làm, đợt đang đóng, hoặc qato từ chối MSSV → tự bỏ qua và ghi lý do;
   cuối cùng có bảng tổng kết từng MSSV.
 - Phiếu năm nhất: câu hỏi về bạn (biết trường qua kênh nào, hiểu ngành đến đâu, khó khăn thời gian đầu) chỉ điền đúng như bạn
   chọn ở mục "🎓 Phiếu năm nhất" và chỉ khi chạy MỘT MSSV; để trống thì để trống trên phiếu (qato không bắt buộc).

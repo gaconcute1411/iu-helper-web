@@ -3,6 +3,9 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), os = require('node:os');
 const APP = path.join(__dirname, '..', 'app');
 const { OrderStore } = require(path.join(APP, 'store'));
+const { optionIndex } = require('../extension/survey/ratings');
+const { CdpSlotDriver } = require(path.join(APP, 'cdp-slot'));
+const vm = require('node:vm');
 const { CredVault } = require(path.join(APP, 'creds'));
 const { ChromeOrchestrator } = require(path.join(APP, 'chrome-orchestrator'));
 const { createServers } = require(path.join(APP, 'server'));
@@ -119,10 +122,77 @@ async function call(port, p, body, { ip = '203.0.113.5', method, headers = {} } 
     ok(r.status === 201, 'ghi khoản chi tay');
     r = await call(D, '/api/ledger.csv');
     ok(r.status === 200 && r.body.includes('Tên miền / Cloudflare') && r.body.includes('Hoàn tiền'), 'xuất CSV sổ thu chi');
-    r = await call(P, '/api/orders', { kind: 'survey', studentCode: 'ITITIU24005', surveyKinds: ['service'], consent: true, elapsed: 3000 });
+    console.log('— Mức đánh giá khảo sát do khách xác nhận');
+    const survey = { kind: 'survey', studentCode: 'ITITIU24005', surveyKinds: ['course', 'service'], surveyYear: '2026-2027', surveySem: '2', consent: true, elapsed: 3000 };
+    const chosen = { rating: 1, agreement: 5, byCourse: { it079iu: 3 }, confirmed: true };
+    const persisted = { ...chosen, byCourse: { IT079IU: 3 } };
+    const surveyPost = (body) => call(P, '/api/orders', body, { ip: '198.51.100.55' });
+    r = await surveyPost(survey);
+    ok(r.status === 400 && r.body.error === 'Thiếu mức đánh giá của khách', 'đơn web thiếu mức → từ chối');
+    for (const rating of [0, 6, 2.5, '3']) {
+      r = await surveyPost({ ...survey, surveyRatings: { ...chosen, rating } });
+      ok(r.status === 400, 'đơn web từ chối mức ' + JSON.stringify(rating));
+    }
+    r = await surveyPost({ ...survey, surveyRatings: { ...chosen, agreement: 6 } });
+    ok(r.status === 400, 'đơn web từ chối Likert ngoài 1–5');
+    r = await surveyPost({ ...survey, surveyRatings: { ...chosen, confirmed: false } });
+    ok(r.status === 400, 'đơn web chưa xác nhận đánh giá của chính khách → từ chối');
+    r = await surveyPost({ ...survey, surveyRatings: { ...chosen, byCourse: Object.fromEntries(Array.from({ length: 31 }, (_, i) => ['IT' + (100 + i) + 'IU', 3])) } });
+    ok(r.status === 400 && /30/.test(r.body.error), 'đơn web hơn 30 mã môn → từ chối');
+    r = await surveyPost({ ...survey, surveyRatings: { ...chosen, byCourse: { IT079IU: 6 } } });
+    ok(r.status === 400, 'đơn web từ chối mức riêng ngoài 1–5');
+    r = await surveyPost({ ...survey, surveyRatings: chosen });
     ok(r.status === 201 && r.body.order.status === 'awaiting_payment' && r.body.order.payment.amount === 20000, 'đơn khảo sát chờ thanh toán 20.000đ');
+    const surveyId = r.body.id;
+    const diskRatings = JSON.parse(fs.readFileSync(path.join(dir, 'orders.json'), 'utf8')).find((o) => o.id === surveyId)?.surveyRatings;
+    ok(require('node:util').isDeepStrictEqual(diskRatings, persisted), 'đơn hợp lệ giữ nguyên mức số, Likert và mức riêng sau khi ghi đĩa');
     store.updateConfig({ payExpireMin: 0 }); await orch._housekeeping(Date.now() + 1000, store.getConfig()); store.updateConfig({ payExpireMin: 360 });
-    ok(store.getOrder(r.body.id).status === 'cancelled', 'quá hạn thanh toán → tự huỷ');
+    ok(store.getOrder(surveyId).status === 'cancelled', 'quá hạn thanh toán → tự huỷ');
+    r = await call(D, '/api/orders', { ...survey, studentCode: 'ITITIU24009' });
+    ok(r.status === 400 && /Thiếu mức/.test(r.body.error), 'đơn nhập tay cũng bắt buộc có lựa chọn');
+    r = await call(D, '/api/orders', { ...survey, studentCode: 'ITITIU24009', surveyRatings: chosen });
+    ok(r.status === 201 && require('node:util').isDeepStrictEqual(r.body.order.surveyRatings, persisted), 'đơn tay lưu đúng mức khách chọn');
+    const legacyId = r.body.order.id;
+    const ordersPath = path.join(dir, 'orders.json');
+    const rows = JSON.parse(fs.readFileSync(ordersPath, 'utf8'));
+    delete rows.find((o) => o.id === legacyId).surveyRatings;
+    fs.writeFileSync(ordersPath, JSON.stringify(rows));
+    store.load();
+    ok(store.getOrder(legacyId).status === 'needs_attention' && store.getOrder(legacyId).errorReason === 'Thiếu mức đánh giá của khách', 'đọc lại đơn cũ → Cần xử lý, không xếp hàng chạy');
+    r = await call(D, `/api/orders/${legacyId}/retry`, {});
+    ok(r.status === 400 && store.getOrder(legacyId).status === 'needs_attention', 'bấm chạy lại đơn cũ thiếu mức → giữ Cần xử lý');
+    r = await call(D, `/api/orders/${legacyId}/retry`, { surveyRatings: chosen });
+    ok(r.status === 200 && r.body.order.status === 'queued' && r.body.order.surveyRatings.rating === 1, 'đơn cũ chỉ xếp lại khi đã bổ sung mức xác nhận');
+    ok(optionIndex(['5', '4', '3', '2', '1'], 1, 5) === 4, 'thang số đảo chiều vẫn chọn đúng giá trị');
+    ok(optionIndex(['Strongly agree', 'Agree', 'Neutral', 'Disagree', 'Strongly disagree'], 1, 5) === 0, 'Likert đảo chiều vẫn chọn đúng ý nghĩa');
+    ok(optionIndex(['Yes', 'No'], 1, 5) === -1 && optionIndex(['1', '2', '3'], 5, 5) === -1, 'không đoán thang chưa biết hoặc câu thông tin');
+
+    let messageListener, emitted, opened = 0, storage;
+    const rtl = path.join(__dirname, '..', 'extension');
+    const bg = vm.createContext({
+      chrome: {
+        alarms: { onAlarm: { addListener() {} }, create() {} },
+        storage: { onChanged: { addListener() {} }, local: { async get() { return {}; }, async set(v) { storage = v; } } },
+        runtime: Object.fromEntries(['onMessage', 'onStartup', 'onInstalled'].map((key) => [key, { addListener() {} }])),
+        tabs: { async query() { return []; }, async create() { opened++; } }
+      },
+      importScripts(...files) { for (const f of files) vm.runInContext(fs.readFileSync(path.join(rtl, f), 'utf8'), bg); }
+    });
+    vm.runInContext(fs.readFileSync(path.join(rtl, 'background.js'), 'utf8'), bg);
+    const slot = new CdpSlotDriver(1);
+    slot.isRunning = () => true;
+    slot.callExtension = (method, args) => vm.runInContext(`__iuSlotBridge[${JSON.stringify(method)}](${JSON.stringify(args)})`, bg);
+    ok(!(await slot.dispatchSurvey({ sid: survey.studentCode, kinds: ['service'] })).ok && !opened && !storage, 'bridge không mở tab hoặc ghi cấu hình khi thiếu mức');
+    ok((await slot.dispatchSurvey({ sid: survey.studentCode, kinds: ['service'], surveyRatings: persisted })).ok
+      && opened === 1 && JSON.stringify(storage.autoSurvey.surveyRatings) === JSON.stringify(persisted), 'CDP và bridge giữ đúng các mức (tab và storage giả)');
+    const page = vm.createContext({
+      postMessage(v) { emitted = v; }, addEventListener(_, cb) { messageListener = cb; }
+    });
+    vm.runInContext('window = self = top = globalThis;', page);
+    for (const f of ['ratings.js', 'page_runner.js']) vm.runInContext(fs.readFileSync(path.join(rtl, 'survey', f), 'utf8'), page);
+    page.forward = (cfg) => messageListener(cfg);
+    vm.runInContext(`forward({ source: window, data: { source: 'HCMIU_EXT_CMD', type: 'RUN', config: {} } });`, page);
+    ok(emitted?.type === 'ERROR' && emitted?.message === 'Thiếu mức đánh giá của khách', 'runner dừng trước khi đọc DOM nếu thiếu xác nhận/mức');
 
     console.log('— Turnstile, Cloudflare, bảng điều khiển');
     await call(D, '/api/config', { turnstileSiteKey: '0x4AAAAAAA-test', turnstileSecret: '0x4AAAAAAA-secret' }, { method: 'PATCH' });
