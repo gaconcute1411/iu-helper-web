@@ -60,10 +60,26 @@ Muốn tắt app: đóng cửa sổ đen (hoặc bấm Ctrl+C). Mật khẩu tro
 4. Bạn thấy tiền về thì bấm **💵 Đã nhận tiền**. App tự ghi sổ và đơn vào hàng đợi.
 5. Quá hạn (mặc định 6 giờ) mà chưa nhận tiền thì đơn tự huỷ và mật khẩu bị xoá.
 
+**Tự xác nhận tiền về (không cần bấm "Đã nhận tiền").**
+1. Tạo tài khoản ở SePay (sepay.vn) hoặc Casso (casso.vn), liên kết đúng tài khoản ngân hàng đã nhập ở Cài đặt.
+2. Ở ⚙ Cài đặt, bấm **🎲 Tạo khoá mới** ở ô "Khoá webhook ngân hàng", rồi bấm Lưu.
+3. Trong SePay/Casso, thêm webhook:
+   - Địa chỉ: `https://<tên miền web khách>/api/pay/webhook`.
+   - SePay: chọn kiểu xác thực **API Key**, dán khoá vừa tạo.
+   - Casso: dán khoá vào **Secure Token**.
+4. Khi tiền về, app tìm `IUH <mã đơn>` trong nội dung chuyển khoản. Ngân hàng có viết hoa hay bỏ dấu cách vẫn khớp được.
+   - **Đủ tiền**: đơn tự vào hàng đợi và tự ghi sổ.
+   - **Chuyển thiếu**: đơn giữ ở "Chờ thanh toán", ghi số đã nhận. Đơn này không bị tự huỷ khi quá hạn.
+   - **Chuyển dư**: đơn vẫn chạy, ghi chú số tiền cần hoàn.
+   - **Tiền về sau khi đơn đã huỷ**, hoặc **không có mã đơn**: tiền vẫn vào sổ, rồi hiện ở bảng "🏦 Tiền về qua ngân hàng" để bạn bấm **Gán vào đơn** hoặc **Đã xử lý**.
+   - Một giao dịch báo trùng nhiều lần chỉ ghi 1 lần. Tiền vào tài khoản khác hoặc tiền ra thì bỏ qua.
+
 **Cách B – mã đơn trả trước.**
 1. Khách trả tiền.
 2. Bạn tạo mã ở tab Mã đơn, gửi mã cho khách.
 3. Khách nhập mã khi đặt. Đơn chạy ngay.
+
+MSSV khách nhập trên web được đối chiếu với bảng tiền tố ngành (docs/ke-hoach/mssv-prefix-doi-chieu.md). Web hiện "🎓 Ngành · Khoá", và tên ngành cũng hiện trên từng đơn trong bảng điều khiển. Tiền tố chưa có trong bảng thì ghi "chưa xác minh", không đoán.
 
 ## 4. Mật khẩu khách
 - Trên web, khách nhập mật khẩu **2 lần**: cả hai ô đều ẩn, ô thứ hai không cho dán. Giống ô Tự đăng nhập của IU Helper.
@@ -108,5 +124,5 @@ Slot Chrome sập thì app tự mở lại (tối đa 3 lần / 10 phút). Quá 
 - Không giả thao tác người để né phát hiện.
 
 ## 8. Kiểm thử (dành cho Claude/nhà phát triển)
-- `node tests\unit_app.js`: 55 kiểm tra (mã hoá, VietQR, dòng tiền, chống spam, hộp đen, API), không cần Chrome.
+- `node tests\unit_app.js`: 82 kiểm tra (mã hoá, VietQR, webhook ngân hàng, MSSV → ngành, dòng tiền, chống spam, hộp đen, API), không cần Chrome. GitHub Actions (`.github/workflows/kiem-thu.yml`) tự chạy bộ này mỗi lần đẩy code hoặc mở PR.
 - `tests\e2e_slots.js`, `tests\e2e_gate.js`: chạy với Chrome thật và Edusoft/qato giả (thư mục `mock` trong máy Claude), 60 + 5 kiểm tra.

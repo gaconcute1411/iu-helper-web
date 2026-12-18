@@ -88,3 +88,4 @@ body.dark{background:radial-gradient(1200px 500px at 10% -10%,#16294a 0,transpar
 .ev details{grid-column:1/-1}.ev pre{white-space:pre-wrap;font-size:11px;margin:4px 0;color:var(--mute)}
 .hero-bb{display:flex;gap:14px;align-items:center}
 @media (max-width:1100px){.slots{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.tabs{grid-template-columns:repeat(4,1fr)}.kpis{grid-template-columns:repeat(2,1fr)}.ev{grid-template-columns:1fr}}
+.tbl td.warn{color:#b45309;font-weight:800}

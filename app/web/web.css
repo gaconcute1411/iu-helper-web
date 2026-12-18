@@ -223,3 +223,4 @@ body.dark .warnbox{background:#2d2310;border-color:#6b5420;color:#ffe3ad}
   .tabs{grid-template-columns:repeat(2,1fr);top:68px}.card.sticky{position:static}.pc.hot{transform:none}
   .kv{grid-template-columns:110px 1fr}.pay{grid-template-columns:1fr}.qr{max-width:240px;margin:0 auto}.toggles{grid-template-columns:1fr}
 }
+.sidhint{font-size:12.5px;font-weight:700;margin-top:6px;min-height:0}.sidhint:empty{display:none}.sidhint.ok{color:var(--green)}.sidhint.unk{color:var(--amber)}.sidhint.bad{color:var(--red)}

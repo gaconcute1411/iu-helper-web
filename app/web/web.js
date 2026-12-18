@@ -280,6 +280,21 @@
     } catch (err) { out.innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
   }
 
+  // ---------- MSSV → ngành (bảng tiền tố đã đối chiếu; không có trong bảng thì ghi "chưa xác minh", không đoán)
+  function sidHint(inp, out) {
+    const show = () => {
+      const v = $(inp).value.trim().toUpperCase(), el = $(out);
+      if (!v) { el.textContent = ''; el.className = 'sidhint'; return; }
+      const m = /^([A-Z]{4})([A-Z]{2})(\d{2})(\d{2,5})$/.exec(v);
+      if (!m) { el.textContent = v.length >= 8 ? 'MSSV chưa đúng dạng (vd ITITIU24001).' : ''; el.className = 'sidhint bad'; return; }
+      const major = INFO && INFO.majors ? INFO.majors[m[1] + m[2]] : '';
+      el.textContent = major ? `🎓 ${major} · K${m[3]}` : `🎓 Khoá K${m[3]} · ngành chưa xác minh từ mã ${m[1] + m[2]} (vẫn đặt đơn bình thường)`;
+      el.className = 'sidhint ' + (major ? 'ok' : 'unk');
+    };
+    $(inp).addEventListener('input', show); return show;
+  }
+  sidHint('#rSid', '#rSidHint'); sidHint('#sSid', '#sSidHint');
+
   // ---------- khởi động
   (async () => {
     try {

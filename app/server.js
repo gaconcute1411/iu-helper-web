@@ -7,6 +7,8 @@ const { InputError, TERMINAL } = require('./store');
 const { parsePlanText, iuParseClassTable } = require('./parser');
 const { vietQr, memoFor, BANKS } = require('./vietqr');
 const { Guard } = require('./guard');
+const { parseMssv, MAJORS } = require('./mssv');
+const bankhook = require('./bankhook');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXT = path.join(ROOT, 'extension');
@@ -60,7 +62,8 @@ const tokenOk = (t) => typeof t === 'string' && /^[A-Za-z0-9_-]{24,64}$/.test(t)
 
 function adminView(o, creds) {
   const { lookupHash, ...rest } = o;
-  return { ...rest, statusVi: STATUS_VI[o.status], passwordHeld: creds.has(o.id) };
+  const p = parseMssv(o.studentCode);
+  return { ...rest, statusVi: STATUS_VI[o.status], passwordHeld: creds.has(o.id), major: p.ok ? (p.major || 'Ngành chưa xác minh') + ' · K' + String(p.cohort).slice(2) : '' };
 }
 function publicView(o, orchestrator, store) {
   const slot = orchestrator.getSlots().find((s) => s.orderId === o.id);
@@ -82,7 +85,7 @@ function payInfo(o, cfg) {
     qr: vietQr({ bin: cfg.bankBin, account: cfg.bankAccount, amount: o.price, memo }), expiresAt: o.createdAt + cfg.payExpireMin * 60000 };
 }
 const bankReady = (cfg) => /^\d{6}$/.test(cfg.bankBin) && !!cfg.bankAccount;
-const publicConfig = (c) => ({ ...c, turnstileSecret: '', turnstileSecretSet: !!c.turnstileSecret });
+const publicConfig = (c) => ({ ...c, turnstileSecret: '', turnstileSecretSet: !!c.turnstileSecret, payWebhookSecret: '', payWebhookSecretSet: !!c.payWebhookSecret });
 
 function moneySummary(store) {
   const L = store.listLedger(), now = new Date(), day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -91,13 +94,14 @@ function moneySummary(store) {
   const orders = store.listOrders();
   const receivable = orders.filter((o) => o.payStatus === 'unpaid' && o.price > 0 && !['cancelled'].includes(o.status));
   const refundDue = orders.filter((o) => o.payStatus === 'paid' && o.status === 'needs_attention');
+  const bankIssues = store.listBankTx().filter((t) => t.status !== 'matched' && !t.handledAt);
   const days = []; for (let i = 13; i >= 0; i--) { const a = day0 - i * 86400000, b = a + 86400000; days.push({ d: a, in: L.filter((e) => e.type === 'in' && e.at >= a && e.at < b).reduce((x, e) => x + e.amount, 0), out: L.filter((e) => e.type === 'out' && e.at >= a && e.at < b).reduce((x, e) => x + e.amount, 0) }); }
   const months = []; for (let i = 5; i >= 0; i--) { const a = new Date(now.getFullYear(), now.getMonth() - i, 1).getTime(), b = new Date(now.getFullYear(), now.getMonth() - i + 1, 1).getTime(); const inn = L.filter((e) => e.type === 'in' && e.at >= a && e.at < b).reduce((x, e) => x + e.amount, 0), out = L.filter((e) => e.type === 'out' && e.at >= a && e.at < b).reduce((x, e) => x + e.amount, 0); months.push({ m: a, in: inn, out, net: inn - out }); }
   const cats = {}; for (const e of L.filter((x) => x.at >= month0)) { const k = (e.type === 'in' ? '+ ' : '− ') + e.category; cats[k] = (cats[k] || 0) + e.amount; }
   return {
     today: { in: sum(day0, 'in'), out: sum(day0, 'out') }, week: { in: sum(week0, 'in'), out: sum(week0, 'out') }, month: { in: sum(month0, 'in'), out: sum(month0, 'out') },
     all: { in: sum(0, 'in'), out: sum(0, 'out') }, receivable: { n: receivable.length, amount: receivable.reduce((a, o) => a + o.price, 0), ids: receivable.slice(-20).map((o) => o.id) },
-    refundDue: { n: refundDue.length, ids: refundDue.map((o) => o.id) }, days, months, categories: cats,
+    refundDue: { n: refundDue.length, ids: refundDue.map((o) => o.id) }, bankIssues: { n: bankIssues.length, amount: bankIssues.reduce((x, t) => x + t.amount, 0) }, days, months, categories: cats,
     ordersDone: orders.filter((o) => o.status === 'done').length, avgTicket: (() => { const p = orders.filter((o) => o.payStatus === 'paid'); return p.length ? Math.round(p.reduce((a, o) => a + o.paidAmount, 0) / p.length) : 0; })()
   };
 }
@@ -135,6 +139,8 @@ function createServers({ store, orchestrator, creds, bb, dashboardPort, publicPo
     if (m === 'PATCH' && url === '/api/config') {
       const b = await readJson(req);
       if (b.turnstileSecret === '' || b.turnstileSecret === undefined) delete b.turnstileSecret;
+      if (b.payWebhookSecret === '' || b.payWebhookSecret === undefined) delete b.payWebhookSecret;
+      if (b.clearPayWebhookSecret === true) b.payWebhookSecret = ''; delete b.clearPayWebhookSecret; delete b.payWebhookSecretSet;
       if (b.clearTurnstileSecret === true) b.turnstileSecret = ''; delete b.clearTurnstileSecret; delete b.turnstileSecretSet;
       const c = await tr(() => store.updateConfig(b)); bb.info('app', 'Đổi cài đặt: ' + Object.keys(b).join(', ')); broadcast();
       return send(res, 200, { config: publicConfig(c) });
@@ -186,6 +192,10 @@ function createServers({ store, orchestrator, creds, bb, dashboardPort, publicPo
       res.setHeader('Content-Disposition', 'attachment; filename="so-thu-chi.csv"');
       return send(res, 200, '\ufeff' + rows.map((r) => r.map(q).join(',')).join('\r\n'), 'text/csv; charset=utf-8');
     }
+    // ---- giao dịch ngân hàng (webhook)
+    if (m === 'GET' && url === '/api/banktx') return send(res, 200, { tx: store.listBankTx().reverse().slice(0, 300) });
+    if (m === 'POST' && url === '/api/banktx/assign') { const b = await readJson(req); const r = await tr(() => orchestrator.assignBankTx(String(b.txId || ''), String(b.orderId || ''))); return send(res, 200, { status: r.status, note: r.note }); }
+    if (m === 'POST' && url === '/api/banktx/handled') { const b = await readJson(req); const t = store.updateBankTx(String(b.txId || ''), { handledAt: Date.now(), note: String(b.note || '').slice(0, 200) || undefined }); if (!t) fail(404); return send(res, 200, { tx: t }); }
     // ---- bảo vệ
     if (m === 'GET' && url === '/api/security') return send(res, 200, { bans: guard.bans(), events: bb.recent({ lvl: 'security', limit: 200 }), stats: guard.stats() });
     if (m === 'POST' && url === '/api/security/unban') { const b = await readJson(req); guard.unban(String(b.ip || '')); broadcast(); return send(res, 200, { ok: true }); }
@@ -230,12 +240,28 @@ function createServers({ store, orchestrator, creds, bb, dashboardPort, publicPo
     if (m !== 'POST' && !url.startsWith('/api/')) { const f = staticFile(path.join(__dirname, 'web'), url); if (!f) fail(404); return serveFile(res, f); }
     res.setHeader('Cache-Control', 'no-store');
     if (m === 'POST' && req.headers.origin && req.headers.host && req.headers.origin.replace(/^https?:\/\//, '') !== req.headers.host) { guard.fail(ip, 'Origin lạ'); fail(403); }
+    if (m === 'POST' && url === '/api/pay/webhook') {
+      if (!cfg.payWebhookSecret) fail(404);
+      if (!guard.hit('hook:' + ip, 120, 60000)) fail(429);
+      if (!bankhook.secretOk(bankhook.secretFromHeaders(req.headers), cfg.payWebhookSecret)) { guard.fail(ip, 'Webhook ngân hàng sai khoá'); fail(401); }
+      const b = await readJson(req, 64 * 1024);
+      const results = [];
+      for (const t of bankhook.normalize(b)) {
+        if (!t.txId || t.amount <= 0) continue;
+        const acc = t.account.replace(/\D/g, ''), mine = cfg.bankAccount.replace(/\D/g, '');
+        if (acc && mine && !(acc.endsWith(mine) || mine.endsWith(acc))) { results.push({ txId: t.txId, status: 'ignored_account' }); continue; }   // tiền vào tài khoản khác
+        const r = await tr(() => orchestrator.receiveBankPayment({ ...t, orderId: bankhook.orderIdFromContent(t.content) }));
+        results.push({ txId: t.txId, status: r.status });
+      }
+      broadcast();
+      return send(res, 200, { success: true, results });
+    }
     if (m === 'GET' && url === '/api/info') {
       const c = store.getCatalog();
       return send(res, 200, { open: cfg.publicEnabled, note: cfg.siteNote, surveyYear: cfg.surveyYear, surveySem: cfg.surveySem,
         catalog: c ? { label: c.label, updatedAt: c.updatedAt, courses: Object.keys(c.pool).length } : null,
         prices: { register: cfg.priceRegister, survey: cfg.priceSurvey }, payQr: bankReady(cfg), turnstile: ts ? cfg.turnstileSiteKey : '',
-        pubkey: creds.publicKeySpki, stats: stats() });
+        pubkey: creds.publicKeySpki, stats: stats(), majors: MAJORS });
     }
     if (m === 'GET' && url === '/api/catalog') {
       const c = store.getCatalog(); if (!c) fail(404);
