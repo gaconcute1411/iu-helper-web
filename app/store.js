@@ -35,7 +35,7 @@ function defaults() {
     // tiền (VND)
     priceRegister: 0, priceSurvey: 0, bankBin: '', bankAccount: '', bankHolder: '', bankLabel: '', payExpireMin: 360, keepPasswordOnErrorMin: 120,
     // bảo vệ
-    turnstileSiteKey: '', turnstileSecret: '', requireCloudflare: false, banAfterFails: 12, banMinutes: 60, autoRestartSlots: true
+    turnstileSiteKey: '', turnstileSecret: '', requireCloudflare: false, payWebhookSecret: '', banAfterFails: 12, banMinutes: 60, autoRestartSlots: true
   };
 }
 const CONFIG_KEYS = Object.keys(defaults());
@@ -45,7 +45,7 @@ function validateConfig(c) {
     const v = c[k] === undefined ? d[k] : c[k];
     if (typeof d[k] === 'number') { if (!Number.isSafeInteger(v) || v < 0) bad(`Cấu hình ${k} không hợp lệ.`); out[k] = v; }
     else if (typeof d[k] === 'boolean') { if (typeof v !== 'boolean') bad(`Cấu hình ${k} không hợp lệ.`); out[k] = v; }
-    else out[k] = str(v, k === 'siteNote' ? 400 : /^turnstile/.test(k) ? 200 : /bankHolder|bankLabel/.test(k) ? 60 : 30, { name: k });
+    else out[k] = str(v, k === 'siteNote' ? 400 : /^turnstile|payWebhook/.test(k) ? 200 : /bankHolder|bankLabel/.test(k) ? 60 : 30, { name: k });
   }
   if (out.surveyYear && !/^\d{4}-\d{4}$/.test(out.surveyYear)) bad('Năm học khảo sát dạng 2026-2027.');
   if (!['1', '2', '3'].includes(out.surveySem)) bad('Học kỳ khảo sát là 1, 2 hoặc 3.');
@@ -54,6 +54,7 @@ function validateConfig(c) {
   if (out.bankAccount && !/^[0-9A-Za-z]{4,19}$/.test(out.bankAccount)) bad('Số tài khoản chỉ gồm chữ và số (4–19 ký tự).');
   if (out.priceRegister > 50000000 || out.priceSurvey > 50000000) bad('Giá quá lớn.');
   if (out.banAfterFails < 3) bad('Ngưỡng tự chặn tối thiểu 3 lần.');
+  if (out.payWebhookSecret && out.payWebhookSecret.length < 16) bad('Khoá webhook ngân hàng cần ít nhất 16 ký tự.');
   return out;
 }
 
@@ -109,7 +110,7 @@ function payFields(p) {
 }
 const LEDGER_TYPES = ['in', 'out'];
 class OrderStore {
-  #orders; #config; #invites; #catalog; #ledger; #recovered = [];
+  #orders; #config; #invites; #catalog; #ledger; #bankTx; #recovered = [];
   constructor(dataDir) { this.dataDir = path.resolve(dataDir); }
   #f(n) { return path.join(this.dataDir, n); }
   load() {
@@ -133,6 +134,8 @@ class OrderStore {
     this.#catalog = read(this.#f('catalog.json'), null);
     this.#ledger = read(this.#f('ledger.json'), []);
     if (!Array.isArray(this.#ledger)) throw new Error('ledger.json hỏng.');
+    this.#bankTx = read(this.#f('bank-tx.json'), []);
+    if (!Array.isArray(this.#bankTx)) throw new Error('bank-tx.json hỏng.');
     return this;
   }
   consumeRecovered() { const r = this.#recovered.map((id) => this.getOrder(id)).filter(Boolean); this.#recovered = []; return r; }
@@ -214,6 +217,20 @@ class OrderStore {
     this.#ledger.push(entry); atomic(this.#f('ledger.json'), this.#ledger); return structuredClone(entry);
   }
   deleteLedger(id) { const n = this.#ledger.length; this.#ledger = this.#ledger.filter((x) => x.id !== id); atomic(this.#f('ledger.json'), this.#ledger); return n !== this.#ledger.length; }
+  // ---- giao dịch ngân hàng nhận qua webhook (SePay/Casso). Mỗi giao dịch ghi 1 lần theo mã giao dịch (chống gửi trùng).
+  hasBankTx(txId) { return this.#bankTx.some((t) => t.txId === txId); }
+  addBankTx(t) {
+    const tx = { txId: str(t.txId, 80, { name: 'Mã GD' }), provider: str(t.provider, 20, { name: 'Nguồn' }), at: Number(t.at) || Date.now(), amount: Number(t.amount) || 0,
+      content: str(t.content, 300, { name: 'Nội dung' }), orderId: t.orderId || null, status: t.status, note: str(t.note, 200, { name: 'Ghi chú' }), createdAt: Date.now(), handledAt: null };
+    this.#bankTx.push(tx); if (this.#bankTx.length > 5000) this.#bankTx.splice(0, this.#bankTx.length - 5000);
+    atomic(this.#f('bank-tx.json'), this.#bankTx); return structuredClone(tx);
+  }
+  updateBankTx(txId, patch) {
+    const t = this.#bankTx.find((x) => x.txId === txId); if (!t) return null;
+    Object.assign(t, { status: patch.status ?? t.status, note: patch.note !== undefined ? str(patch.note, 200, { name: 'Ghi chú' }) : t.note, orderId: patch.orderId ?? t.orderId, handledAt: patch.handledAt ?? t.handledAt });
+    atomic(this.#f('bank-tx.json'), this.#bankTx); return structuredClone(t);
+  }
+  listBankTx() { return structuredClone(this.#bankTx); }
   // ---- danh sách lớp cho web xếp lịch (bạn dán bảng lớp Edusoft mỗi kỳ)
   getCatalog() { return structuredClone(this.#catalog); }
   setCatalog(label, pool) { this.#catalog = { label: str(label, 60, { name: 'Tên học kỳ' }), updatedAt: Date.now(), pool }; atomic(this.#f('catalog.json'), this.#catalog); return this.getCatalog(); }
