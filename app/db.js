@@ -820,7 +820,7 @@ function updateOrder(db, id, patch) {
     ...existing,
     ...patch,
     id: existing.id,
-    createdAt: existing.createdAt,
+    createdAt: Number.isSafeInteger(patch.createdAt) ? patch.createdAt : existing.createdAt,   // như kho JSON cũ: cho phép sửa (kiểm thử dùng để giả đơn cũ)
     updatedAt: patch.updatedAt !== undefined ? patch.updatedAt : Date.now(),
   };
 
@@ -839,6 +839,7 @@ function updateOrder(db, id, patch) {
         invite_code  = ?,
         lookup_hash  = ?,
         payload_json = ?,
+        created_at   = ?,
         updated_at   = ?,
         finished_at  = ?
       WHERE id = ?
@@ -852,6 +853,7 @@ function updateOrder(db, id, patch) {
       orderRow.invite_code,
       orderRow.lookup_hash,
       orderRow.payload_json,
+      orderRow.created_at,
       orderRow.updated_at,
       orderRow.finished_at,
       orderRow.id

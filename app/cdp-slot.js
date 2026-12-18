@@ -14,6 +14,7 @@ const CHROME_CANDIDATES = [
 
 const EDUSOFT_ORIGIN = 'https://edusoftweb.hcmiu.edu.vn';
 const QATO_ORIGIN = 'https://qato.hcmiu.edu.vn';
+const FONT_NAMES = { abc: 'ABC (TCVN3)', vni: 'VNI', not: 'không dấu' };   // kiểu chữ Edusoft mà IU Helper không đọc được
 
 function findChrome() {
   if (process.env.IU_CHROME && fs.existsSync(process.env.IU_CHROME)) return process.env.IU_CHROME;
@@ -354,7 +355,8 @@ class CdpSlotDriver extends EventEmitter {
       autoSave: job.saveMode === 'auto',
       saveEach: job.saveMode === 'auto',
       autoReplan: Boolean(job.autoReplan),
-      outOfTimeMaxRetries: 3,
+      // "Ngoài thời gian đăng ký": số lần đăng xuất/đăng nhập lại (cách nhau ≥ 30 giây). Đơn giỏ: 10 lần ≈ 5 phút; đơn khác: 3 lần như cũ.
+      outOfTimeMaxRetries: Number.isInteger(job.outOfTimeRetries) && job.outOfTimeRetries >= 1 ? Math.min(20, job.outOfTimeRetries) : 3,
       startTime: job.scheduledAt ? new Date(job.scheduledAt).toISOString() : '',
       theme: 'light',
     };
@@ -441,6 +443,73 @@ class CdpSlotDriver extends EventEmitter {
       logs,
       errorReason
     };
+  }
+
+  // ---- Đọc CTĐT của khách: slot tự đăng nhập bằng mật khẩu khách rồi mở Xem CTĐT, IU Helper đọc bảng ----
+  // Hết giờ (90 giây) do bộ điều phối tính; ở đây chỉ báo đang làm / xong / lỗi.
+  async readCtdt(cred) {
+    if (!this.isRunning()) return { ok: false, error: 'Slot Chrome không chạy.' };
+    // Luôn làm sạch slot trước (cookie Edusoft + dữ liệu tiện ích): phiên cũ còn đăng nhập thì trang đăng nhập
+    // có thể dẫn thẳng tới CTĐT của người trước → trả nhầm CTĐT cho khách này.
+    await this.resetSlot();
+    const res = await this.callExtension('readCtdt', { cred });
+    return res && res.ok ? { ok: true } : { ok: false, error: (res && res.error) || 'Không mở được trang CTĐT trên slot.' };
+  }
+
+  async pollCtdt() {
+    if (!this.isRunning()) return { phase: 'error', error: 'Slot Chrome dừng bất ngờ.' };
+    const st = await this.callExtension('status', {});
+    const c = (st && st.ctdt) || {};
+    if (!c.startedAt) return { phase: 'error', error: 'Slot chưa nhận việc đọc CTĐT.' };
+    if (c.at >= c.startedAt && Array.isArray(c.rows) && c.rows.length) return { phase: 'done', rows: c.rows, sem: c.sem || '' };
+    if (st.login && st.login.failed) return { phase: 'error', error: 'Edusoft báo sai mật khẩu (MSSV hoặc mật khẩu không đúng). Máy không thử lại để tránh khoá tài khoản.' };
+    if (c.font && c.font.at >= c.startedAt) {
+      const name = FONT_NAMES[c.font.mode] || c.font.mode;
+      return { phase: 'error', error: `Edusoft của bạn đang để font ${name}, không phải Unicode, nên máy không đọc được CTĐT. Hãy đăng nhập Edusoft, đổi ô Font sang Unicode rồi thử lại.` };
+    }
+    return { phase: 'working' };
+  }
+
+  // ---- Kiểm tra mật khẩu tối hôm trước: chỉ đăng nhập rồi thôi (bộ điều phối reset slot ngay sau đó) ----
+  async checkLogin(cred) {
+    if (!this.isRunning()) return { ok: false, error: 'Slot Chrome không chạy.' };
+    await this.resetSlot();      // phiên của khách trước không bao giờ được dùng lại
+    const res = await this.callExtension('checkLogin', { cred });
+    return res && res.ok ? { ok: true } : { ok: false, error: (res && res.error) || 'Không mở được trang đăng nhập trên slot.' };
+  }
+
+  async pollLogin() {
+    if (!this.isRunning()) return { phase: 'error', error: 'Slot Chrome dừng bất ngờ.' };
+    const st = await this.callExtension('status', {});
+    const c = st && st.loginCheck, l = st && st.login;
+    if (!c || !c.at) return { phase: 'error', error: 'Slot chưa nhận việc kiểm tra mật khẩu.' };
+    if (l && l.failed) return { phase: 'failed' };
+    if (l && l.lastOk >= c.at) return { phase: 'ok' };
+    return { phase: 'working' };
+  }
+
+  // ---- Lấy danh sách lớp của kỳ (slot đã đăng nhập tài khoản chủ dự án): lọc từng mã, cách nhau ≥ gapMs ----
+  async collect(codes, gapMs = 5000) {
+    if (!this.isRunning()) return { ok: false, error: 'Slot Chrome không chạy.' };
+    this._activeJob = null;
+    const res = await this.callExtension('collect', { codes, gapMs });
+    return res && res.ok ? { ok: true } : { ok: false, error: (res && res.error) || 'Không bắt đầu lấy danh sách lớp được.' };
+  }
+
+  async pollCollect() {
+    if (!this.isRunning()) return { phase: 'error', done: 0, total: 0, error: 'Slot Chrome dừng bất ngờ.' };
+    const st = await this.callExtension('status', {});
+    const job = st && st.collect, run = st && st.run;
+    if (!job) return { phase: 'error', done: 0, total: 0, error: 'Slot chưa nhận việc lấy danh sách lớp.' };
+    const total = job.codes.length;
+    if (!run || run.mode !== 'collect' || (run.startedAt || 0) < job.at) return { phase: 'working', done: 0, total };
+    const done = Math.min(run.idx || 0, total);
+    if (run.loginFailed) return { phase: 'error', done, total, error: 'Edusoft báo sai thông tin đăng nhập.' };
+    if (run.phase === 'halted') return { phase: 'error', done, total, error: 'IU Helper dừng: ' + (run.halted || []).join('; ') };
+    // waitingLogin: slot chưa đăng nhập Edusoft – chủ dự án cần tự đăng nhập trong cửa sổ slot này
+    if (run.active) return { phase: 'working', done, total, waitingLogin: !run.wasIn };
+    if (run.phase === 'done') return { phase: 'done', pool: run.pool || {}, done: total, total, missing: Object.keys(run.skipped || {}) };
+    return { phase: 'error', done, total, error: 'Việc lấy danh sách lớp bị dừng giữa chừng.' };
   }
 
   async approveReview() {
