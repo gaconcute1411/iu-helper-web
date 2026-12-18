@@ -1,3 +1,11 @@
 data/
 profiles/
 node_modules/
+*.log
+
+# token duong ham Cloudflare – chi nam tren may chay app
+*.token
+*.token.cu-*
+
+# chữ OCR thật từ ảnh CTĐT riêng của chủ dự án (kiểm thử trên máy) – KHÔNG đưa lên GitHub
+tests/mau-ctdt-ocr-rieng/
