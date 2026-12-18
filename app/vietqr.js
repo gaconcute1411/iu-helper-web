@@ -9,8 +9,9 @@ function crc16(s) {
   }
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
-// Nội dung CK chỉ dùng chữ/số/khoảng trắng (một số ngân hàng bỏ dấu gạch) → "IUH 20261218AB12"
-const memoFor = (orderId) => 'IUH ' + String(orderId).replace(/^ORD-/, '').replace(/-/g, '');
+// Nội dung CK chỉ chữ + số, không dấu cách (ngân hàng hay bỏ dấu cách/gạch; khớp "Cấu trúc mã thanh toán" của SePay:
+// tiền tố IUH + 12 ký tự chữ/số) → "IUH20261218AB12"
+const memoFor = (orderId) => 'IUH' + String(orderId).replace(/^ORD-/, '').replace(/-/g, '');
 function vietQr({ bin, account, amount, memo }) {
   if (!/^\d{6}$/.test(bin || '') || !/^[0-9A-Za-z]{4,19}$/.test(account || '')) return '';
   const merchant = tlv('00', 'A000000727') + tlv('01', tlv('00', bin) + tlv('01', account)) + tlv('02', 'QRIBFTTA');
