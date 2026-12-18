@@ -369,7 +369,7 @@ class CdpSlotDriver extends EventEmitter {
   async dispatchSurvey(job) {
     if (!this.isRunning()) return { ok: false, error: 'Chrome slot is not running.' };
     this._activeJob = { survey: true, kinds: job.kinds, sid: job.sid };
-    const res = await this.callExtension('dispatchSurvey', { sid: job.sid, kinds: job.kinds, year: job.year, sem: job.sem, par: job.par || 2, jobId: job.orderId });
+    const res = await this.callExtension('dispatchSurvey', { sid: job.sid, kinds: job.kinds, year: job.year, sem: job.sem, surveyRatings: job.surveyRatings, par: job.par || 2, jobId: job.orderId });
     return res && res.ok ? { ok: true } : { ok: false, error: (res && res.error) || 'Không nạp được đơn khảo sát.' };
   }
 

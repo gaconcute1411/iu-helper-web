@@ -85,6 +85,13 @@
         const pw = prompt(b.dataset.pw === '1' ? 'Mật khẩu còn trong RAM. Nhập mật khẩu mới nếu muốn đổi (để trống = dùng mật khẩu cũ):' : 'Nhập mật khẩu Edusoft của khách để chạy lại:');
         if (pw === null) return; if (pw) body.password = pw;
       }
+      if (a === 'retry' && b.dataset.k === 'survey' && !ORDERS.find((o) => o.id === id)?.surveyRatings?.confirmed) {
+        const rating = prompt('Mức đánh giá 1–5 do khách cung cấp:'); if (rating === null) return;
+        const agreement = prompt('Mức đồng ý do khách cung cấp (1 = hoàn toàn không đồng ý, 5 = hoàn toàn đồng ý):'); if (agreement === null) return;
+        const raw = prompt('Mức riêng theo môn do khách cung cấp (MÃ = MỨC, ngăn cách bằng dấu phẩy; có thể để trống):'); if (raw === null) return;
+        if (!confirm('Khách đã xác nhận đây là đánh giá của chính họ cho đơn ' + id + '?')) return;
+        body.surveyRatings = { rating: Number(rating), agreement: Number(agreement), byCourse: surveyByCourse(raw.replace(/,/g, '\n')), confirmed: true };
+      }
       if (a === 'resolve') body.note = prompt('Ghi chú (không bắt buộc):') || '';
       if (a === 'paid') { const v = prompt('Số tiền đã nhận (đ):', b.dataset.p || '0'); if (v === null) return; body.amount = Number(v.replace(/\D/g, '')) || 0; body.method = prompt('Hình thức (Chuyển khoản / Tiền mặt / MoMo):', 'Chuyển khoản') || 'Chuyển khoản'; }
       if (a === 'refund') { const v = prompt('Số tiền hoàn (đ):', b.dataset.p || '0'); if (v === null) return; body.amount = Number(v.replace(/\D/g, '')) || 0; body.note = prompt('Lý do hoàn:', 'Không đăng ký được') || ''; if (!confirm(`Ghi hoàn ${money(body.amount)} cho đơn ${id}?`)) return; }
@@ -110,13 +117,31 @@
       $('#nPass').value = ''; $('#nPass2').value = ''; msg(m, `Đã thêm ${r.order.id}.`, 'ok'); loadOrders();
     } catch (err) { msg(m, err.message, 'err'); }
   };
+  function surveyByCourse(raw) {
+    const entries = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (entries.length > 30) throw new Error('Chỉ nhập tối đa 30 mã môn.');
+    const out = {};
+    for (const line of entries) {
+      const m = /^([a-z]{2,8}\d{2,5}[a-z]{0,4})\s*=\s*([1-5])$/i.exec(line);
+      if (!m || Object.hasOwn(out, m[1].toUpperCase())) throw new Error('Mã môn trùng hoặc sai dạng, ví dụ IT079IU = 3.');
+      out[m[1].toUpperCase()] = Number(m[2]);
+    }
+    return out;
+  }
   $('#newSvy').onsubmit = async (e) => {
     e.preventDefault(); const m = $('#vMsg');
     const kinds = [['vCourse', 'course'], ['vService', 'service'], ['vFirst', 'firstyear']].filter(([i]) => $('#' + i).checked).map(([, k]) => k);
-    const sids = [...new Set($('#vSids').value.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
-    let ok = 0, errs = [];
-    for (const sid of sids) { try { await api('/api/orders', { kind: 'survey', studentCode: sid, surveyKinds: kinds, surveyYear: $('#vYear').value, surveySem: $('#vSem').value, price: Number($('#vPrice').value) || 0, paid: $('#vPaid').checked }); ok++; } catch (err) { errs.push(sid + ': ' + err.message); } }
-    msg(m, `Đã thêm ${ok} đơn.` + (errs.length ? ' ' + errs.join(' · ') : ''), errs.length ? 'err' : 'ok'); loadOrders();
+    const btn = e.currentTarget.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      const studentCode = $('#vSids').value.trim();
+      const surveyRatings = { rating: Number($('#vRating').value), agreement: Number($('#vAgreement').value), byCourse: surveyByCourse($('#vByCourse').value), confirmed: $('#vRatingConfirmed').checked };
+      const { order } = await api('/api/orders', { kind: 'survey', studentCode, surveyKinds: kinds, surveyYear: $('#vYear').value, surveySem: $('#vSem').value, surveyRatings, price: Number($('#vPrice').value) || 0, paid: $('#vPaid').checked });
+      for (const id of ['vSids', 'vRating', 'vAgreement', 'vByCourse']) $('#' + id).value = '';
+      $('#vRatingConfirmed').checked = false;
+      msg(m, 'Đã thêm ' + order.id + '.', 'ok'); loadOrders();
+    } catch (err) { msg(m, err.message, 'err'); }
+    finally { btn.disabled = false; }
   };
 
   // ---------- mã đơn
