@@ -1,0 +1,74 @@
+IU Helper – Trợ lý IU (bản khách, v3.4.2)
+==========================================
+Tiện ích Chrome cho sinh viên HCMIU, dùng được cho mọi ngành:
+  📝 Đăng ký  – tự đăng nhập, hẹn giờ, đăng ký môn theo kế hoạch (nhóm chính + dự phòng, tự xếp lại khi hỏng).
+  🗓 Xếp lịch – dán bảng lớp HOẶC ảnh chụp màn hình → tìm mã môn → xếp lịch không trùng quanh các môn đã đăng ký.
+  🎓 Lộ trình – đọc CTĐT của chính bạn trên Edusoft: tín chỉ, nhóm tự chọn, gợi ý môn tự chọn theo hướng đi,
+               gợi ý môn cho kỳ sau, kế hoạch từng kỳ tới lúc tốt nghiệp.
+  ⭐ Khảo sát – phiếu qato: Đánh giá môn học, Chất lượng dịch vụ, Sinh viên năm nhất – nhiều MSSV nối tiếp.
+Mọi dữ liệu (kế hoạch, lộ trình, mật khẩu nếu bạn bật lưu) chỉ nằm trong Chrome trên máy bạn.
+
+CÀI ĐẶT
+1. Giải nén tệp zip vào một thư mục cố định (vd D:\IUHelper). Đừng xoá thư mục này sau khi cài.
+2. Chrome → gõ chrome://extensions → bật "Chế độ dành cho nhà phát triển" (góc phải trên).
+3. Bấm "Tải tiện ích đã giải nén" → chọn thư mục vừa giải nén (thư mục có tệp manifest.json).
+4. Ghim biểu tượng IU lên thanh công cụ. Cập nhật bản mới: chép đè thư mục rồi bấm ↻ trên thẻ IU Helper.
+
+LỘ TRÌNH THEO CTĐT CỦA BẠN (tab 🎓 Lộ trình)
+- Bấm "🔄 Cập nhật từ Edusoft": tiện ích mở trang Xem CTĐT ở tab nền, đọc mã môn, số TC, năm/kỳ, nhóm tự chọn
+  (số TC hoặc số môn phải chọn), môn tiên quyết, môn đã học và môn rớt, rồi tự đóng tab. Chưa đăng nhập thì tab
+  hiện ra để bạn đăng nhập. Mỗi lần mở trang Đăng ký môn học, các môn "Đã lưu vào CSDL" cũng được ghi lại.
+- 🧭 HƯỚNG ĐI: danh sách lấy từ chính CTĐT của bạn (vd Dữ liệu / AI · Phần mềm · Mạng – An ninh · Kỹ thuật –
+  Sản xuất · Logistics · Kinh doanh – Marketing · Tài chính – Kế toán · Sinh học – Thực phẩm · Môi trường · Hoá – Vật liệu
+  · Xây dựng · Ngôn ngữ – Truyền thông · Toán), kèm số môn tự chọn khớp từng hướng. Chọn một hướng để xếp hạng môn tự chọn.
+  Đây chỉ là gợi ý theo tên môn, không đổi quy định CTĐT.
+- 💡 GỢI Ý TỰ CHỌN: nhóm nào còn thiếu sẽ có 3 môn gợi ý kèm lý do (hợp hướng đi, đủ tiên quyết, CTĐT xếp kỳ nào,
+  mở khoá môn sau). Bấm "Chọn theo gợi ý" để chọn đủ số TC/số môn còn thiếu; bấm lại môn ở mục Tự chọn để bỏ.
+  Môn còn thiếu tiên quyết không được gợi ý.
+- 💡 GỢI Ý KỲ SAU: các môn nên đăng ký ở kỳ tới, xếp theo thứ tự: môn rớt cần học lại → môn bắt buộc đã trễ so với
+  CTĐT → đúng kỳ → tự chọn; ô "Nhóm … ~3 TC chưa chọn môn" có sẵn 3 môn gợi ý bấm chọn được. Báo khi vượt trần hoặc kỳ
+  quá nhẹ. Nút "🗓 Xếp lịch …" chuyển các môn đó sang tab Xếp lịch để lấy lớp và xếp lịch.
+- Mục tiêu tốt nghiệp: Đúng hạn / Sớm 1–2 kỳ (chỉ hiện khi đủ chỗ cho mọi môn). "⚙ Tự xếp lại kế hoạch" xếp các môn còn
+  lại vào từng kỳ theo trần tín chỉ (mặc định 24 TC, hè 9 TC nếu bật "Xếp cả học kỳ hè"), đúng thứ tự tiên quyết.
+  Sửa tay: ✕ để bỏ môn khỏi kỳ, ô "+ thêm môn" để đưa môn vào kỳ, sửa trần tín chỉ ngay trên thẻ kỳ.
+- Tự cân lại: đăng ký thêm / huỷ môn, CTĐT ghi nhận môn đã học → lần mở tab Lộ trình kế tiếp kế hoạch tự sửa, khung
+  xanh liệt kê thay đổi, có nút "Hoàn tác". Tắt ở "Cài đặt lộ trình".
+- 🔎 Tìm môn theo mã hoặc tên (không cần dấu); "🔍 Edusoft" mở trang Xem CTĐT và nhấp nháy dòng môn đó.
+  "🖍 Tô màu kế hoạch trên trang CTĐT": xanh lá = đã học, vàng = đã đăng ký, cam = kế hoạch. Chỉ đổi màu trên máy bạn.
+- Tổng TC và TC tự chọn từng nhóm là dự kiến theo CTĐT – xác nhận với cố vấn học tập trước khi chốt.
+
+XẾP LỊCH → CHỐT → ĐĂNG KÝ
+1. Tab Xếp lịch → "Lấy danh sách lớp từ Edusoft" (chỉ đọc, không tick) HOẶC chép bảng lớp trên trang Đăng ký môn học
+   dán vào ô "Dán bảng lớp" (cùng kiểu dán như iugen.vercel.app). Ảnh chụp màn hình (Ctrl+V) cũng được: đọc ngay trên máy.
+2. "🎯 Môn cần xếp" tự gom môn trong kế hoạch + môn kỳ kế tiếp trong Lộ trình + mã bạn dán; trừ môn đã học/đã đăng ký.
+3. Chọn điều kiện (chỉ lớp còn chỗ, không học liền tiết, tránh sáng/chiều, ngày nghỉ) → "Xếp lịch" → "✅ Chốt lịch này".
+4. Tab Đăng ký → Đặt hẹn giờ hoặc "Chạy ngay". Nhóm chính hỏng (đầy / trùng / đổi lịch) → thử nhóm dự phòng; vẫn hỏng thì
+   tự xếp lại từ danh sách lớp đã lấy, giữ nguyên các môn đã chọn.
+- MÔN ĐÃ LƯU ĐƯỢC KHOÁ: tiện ích không tick, không bỏ tick, không đổi nhóm, không chạm ô huỷ hay nút "Xóa" của môn đã lưu.
+  Trước mỗi lần Lưu đều kiểm tra lại; môn đã lưu nào biến mất hoặc đổi nhóm → dừng, không lưu.
+- Không bao giờ tự F5 liên tục (mở lại trang cách nhau ≥ 30 giây). Không chạy cùng lúc với người/tool khác trên cùng tài khoản.
+- Chữ Edusoft bị đổi font (ABC, VNI, không dấu): tiện ích đổi ô Font về Unicode (tối đa 2 lần), không được thì dừng.
+- Môn đã lưu trên Edusoft nhưng không có trong kế hoạch (vd đăng ký thêm một môn) cũng hiện trên lịch ở tab Đăng ký. Nếu tiện ích
+  chưa biết giờ học của môn đó, dưới lịch có dòng "⚠ … chưa có giờ học" và nút "⬇ Lấy giờ học" (chỉ lọc + đọc, không tick, không lưu). Lấy xong, bảng trên Edusoft ghi giờ học
+  vừa đọc và nhắc mở biểu tượng IU Helper → tab 📝 Đăng ký: môn đã hiện trên lịch.
+- 🧾 Hộp đen (tab Đăng ký): ghi lại mỗi lần chạy – đã chọn/lưu gì, môn nào được khoá, nhóm nào không vào được, việc cần
+  làm tiếp. Chỉ lưu trong máy, MSSV được che.
+
+TỰ ĐĂNG NHẬP (không bắt buộc)
+- 🔐 Lưu mật khẩu (mã hoá, chỉ trên máy này) để tiện ích tự đăng nhập khi mở Edusoft. 45 giây/lần, tối đa 3 lần/30 phút;
+  sai mật khẩu thì dừng. Bạn bấm "Thoát" thì 10 phút không tự đăng nhập lại.
+
+KHẢO SÁT (tab ⭐ Khảo sát, trên qato.hcmiu.edu.vn)
+- Chọn loại phiếu: Đánh giá môn học (từng giảng viên, 2–3 khung cùng lúc) · Chất lượng dịch vụ · Sinh viên năm nhất.
+  Nhiều MSSV: mỗi dòng một mã – làm xong các phiếu của mã này thì tự sang mã kế tiếp. MSSV khoá năm nhất được tự đánh dấu.
+- Câu đánh giá (thang 1–5) được chọn mức 4–5. Phiếu đã làm, đợt đang đóng, hoặc qato từ chối MSSV → tự bỏ qua và ghi lý do;
+  cuối cùng có bảng tổng kết từng MSSV.
+- Phiếu năm nhất: câu hỏi về bạn (biết trường qua kênh nào, hiểu ngành đến đâu, khó khăn thời gian đầu) chỉ điền đúng như bạn
+  chọn ở mục "🎓 Phiếu năm nhất" và chỉ khi chạy MỘT MSSV; để trống thì để trống trên phiếu (qato không bắt buộc).
+  Nếu qato bắt buộc một câu hỏi thông tin, tiện ích dừng, tô đỏ câu đó để bạn tự chọn rồi bấm "▶ Tiếp tục nộp".
+- Không bao giờ đồng ý gửi phiếu khi qato báo còn câu trống.
+
+GIAO DIỆN
+- Sáng/tối theo máy (nút mặt trăng để đổi), cảnh theo mùa, linh thú (bấm biểu tượng thú trên đầu: đổi thú, bật/tắt hiệu ứng,
+  mục Chuyển động: Luôn chuyển động · Theo Windows (mặc định) · Đứng yên). Thú nhận xu khi bạn lưu môn (+5/môn) hoặc nộp
+  phiếu khảo sát (+2/phiếu); tự ẩn khi đang đăng ký.

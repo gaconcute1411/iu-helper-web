@@ -1,0 +1,24 @@
+/* IU Helper 3.2 – Nhóm C: thú cưng + cảnh mùa trên Edusoft. Mọi thứ pointer-events:none (trừ mascot nhỏ ở lề trang CTĐT). */
+#iu-fun-roam,#iu-fun-ground{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;height:128px!important;
+  margin:0!important;padding:0!important;border:0!important;background:transparent!important;pointer-events:none!important;z-index:2147482000!important;
+  display:block!important;opacity:1;image-rendering:auto;user-select:none;-webkit-user-select:none;transform:none!important}
+#iu-fun-ground{z-index:2147481999!important}
+#iu-fun-rows{position:absolute!important;left:0!important;top:0!important;width:0!important;height:0!important;overflow:visible!important;margin:0!important;
+  padding:0!important;border:0!important;pointer-events:none!important;z-index:2147482000!important;transform:none!important}
+#iu-fun-rows .iu-fun-m{position:absolute!important;display:block!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+  pointer-events:none!important;user-select:none;-webkit-user-select:none;max-width:none!important}
+/* mascot ở lề trang Xem CTĐT: rê chuột/bấm được (nằm ngoài bảng, không che ô nào) */
+#iu-fun-rows .iu-fun-m.iu-fun-click{pointer-events:auto!important;cursor:pointer}
+#iu-fun-rows.iu-fun-measuring .iu-fun-m{pointer-events:none!important}
+#iu-fun-rows .iu-fun-heart{position:absolute!important;pointer-events:none!important;font:14px/1 "Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif;color:#f43f5e;
+  width:14px;text-align:center;animation:iuFunHeart 1.1s ease-out forwards;text-shadow:0 1px 2px rgba(0,0,0,.15)}
+@keyframes iuFunHeart{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-6px) scale(1.15)}100%{transform:translateY(-40px) scale(.9);opacity:0}}
+#iu-fun-rows .iu-fun-count{position:absolute!important;pointer-events:none!important;display:flex;justify-content:center;align-items:center;gap:3px;
+  box-sizing:border-box;padding:0;height:22px;border-radius:11px;color:#222456;background:#fff;border:1px solid #b9bbed;font:700 12px/1 "Segoe UI",sans-serif}
+#iu-fun-rows .iu-fun-count span{color:#dc2461;pointer-events:none!important}
+#iu-fun-rows .iu-fun-count.tight{height:12px;font-size:9px;gap:0;overflow:hidden}
+#iu-fun-rows .iu-fun-m{image-rendering:auto!important;touch-action:manipulation}
+#iu-ctdt-box{max-width:calc(var(--iu-free-margin,294px) - 22px)}
+#iu-ctdt-box input{box-sizing:border-box}
+html.iu-still canvas.iu-fun-inl,html.iu-still #iu-fun-rows .iu-fun-heart{animation:none!important}
+@media print{#iu-fun-roam,#iu-fun-ground,#iu-fun-rows,canvas.iu-fun-inl{display:none!important}}

@@ -1,0 +1,115 @@
+{
+  "manifest_version": 3,
+  "name": "IU Helper – slot chạy đơn",
+  "version": "3.4.2",
+  "description": "Đăng ký môn theo kế hoạch, xếp lịch không trùng (dán hoặc chụp ảnh bảng lớp), lộ trình CTĐT, tự điền khảo sát song song trên các trang HCMIU.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "tabs",
+    "power",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://edusoftweb.hcmiu.edu.vn/*",
+    "https://qato.hcmiu.edu.vn/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "IU Helper (slot)",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://edusoftweb.hcmiu.edu.vn/*"
+      ],
+      "js": [
+        "inject.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://edusoftweb.hcmiu.edu.vn/*"
+      ],
+      "js": [
+        "common.js",
+        "roadmap.js",
+        "edusoft.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://qato.hcmiu.edu.vn/*"
+      ],
+      "js": [
+        "survey/page_runner.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://qato.hcmiu.edu.vn/*"
+      ],
+      "js": [
+        "survey/survey.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://edusoftweb.hcmiu.edu.vn/*"
+      ],
+      "js": [
+        "theme/motion.js",
+        "theme/season.js",
+        "fx/fx.js",
+        "pets/sprites.js",
+        "edusoft-fun.js"
+      ],
+      "css": [
+        "edusoft-fun.css",
+        "fx/fx.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "fonts/*.woff2"
+      ],
+      "matches": [
+        "https://edusoftweb.hcmiu.edu.vn/*"
+      ]
+    },
+    {
+      "resources": [
+        "pets/img/*",
+        "fx/*"
+      ],
+      "matches": [
+        "https://edusoftweb.hcmiu.edu.vn/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

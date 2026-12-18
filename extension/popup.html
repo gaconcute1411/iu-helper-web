@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="theme/theme.css">
+<link rel="stylesheet" href="pets/pets.css">
+  <link rel="stylesheet" href="fx/fx.css">
+</head>
+<body>
+<header class="top">
+  <img class="logo" src="icons/icon48.png" alt="">
+  <div class="brand"><div class="name">IU Helper</div><div class="by">Slot chạy đơn · do app điều phối</div></div>
+  <div class="tools">
+    <button class="ico" id="openEdu" title="Mở Edusoft">↗</button>
+    <button class="ico" id="theme" title="Đổi giao diện sáng/tối">☾</button>
+    <button class="ico" id="iu-about-open" title="Giới thiệu">ⓘ</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab on" data-tab="reg">Đăng ký</button>
+  <button class="tab" data-tab="gen">Xếp lịch</button>
+  <button class="tab" data-tab="road">Lộ trình</button>
+  <button class="tab" data-tab="svy">Khảo sát</button>
+</nav>
+
+<main id="iu-content">
+<!-- ======================= ĐĂNG KÝ ======================= -->
+<section class="pane on" id="pane-reg">
+  <div id="chosenBox"></div>
+  <div class="hero">
+    <div class="hero-ic">⏰</div>
+    <div class="hero-tx"><div class="h">Hẹn giờ đăng ký</div><div class="s">Đúng giờ mở trang Đăng ký môn học một lần, bạn tự đăng nhập</div></div>
+  </div>
+  <div class="row">
+    <input id="startTime" type="datetime-local" step="1">
+    <button class="btn pri" id="arm">Đặt hẹn</button>
+    <button class="btn ghost" id="unarm" title="Hủy hẹn">✕</button>
+  </div>
+  <div id="ready" class="ready"></div>
+  <button class="card-btn" id="runNow"><span class="cb-ic">▶</span><span><b>Chạy ngay</b><small>Khi cổng đăng ký đang mở</small></span></button>
+  <details class="fold" id="loginFold">
+    <summary>🔐 Tự đăng nhập <span class="badge" id="credState"></span></summary>
+    <div class="form">
+      <label>Tên đăng nhập (MSSV)<input id="cUser" autocomplete="off" placeholder="vd ielsiu25xxx"></label>
+      <div id="credInfo" class="credinfo"></div>
+      <div class="f2"><label>Mật khẩu<span class="pw"><input id="cPass" type="password" autocomplete="new-password"><button class="eye" data-for="cPass" title="Hiện/ẩn chữ đang gõ">👁</button></span></label>
+        <label>Nhập lại mật khẩu<span class="pw"><input id="cPass2" type="password" autocomplete="new-password"><button class="eye" data-for="cPass2" title="Hiện/ẩn chữ đang gõ">👁</button></span></label></div>
+      <label class="chk"><input type="checkbox" id="cAlways" checked> Tự đăng nhập mỗi khi mở Edusoft (mở tay hay từ nút của IU Helper)</label>
+      <label class="chk"><input type="checkbox" id="cPersist" checked> Nhớ lâu dài trên máy này (mã hoá) – không phải nhập lại khi tắt Chrome</label>
+      <div class="f2" id="pinNew"><label>Mã PIN (4–8 số, để đổi/xoá sau này)<input id="cPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+        <label>Nhập lại PIN<input id="cPin2" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label></div>
+      <div id="pinOld" style="display:none"><label>PIN hiện tại (cần để đổi hoặc xoá mật khẩu đã lưu)<input id="cPinOld" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label></div>
+      <div class="row"><button class="btn ghost sm" id="cCheck">🔎 Kiểm tra mật khẩu còn lưu</button></div>
+      <div class="row"><button class="btn pri" id="cSave">Lưu</button><button class="btn ghost" id="cClear">Xoá mật khẩu</button></div>
+      <div class="hint">“Nhớ lâu dài”: mật khẩu được mã hoá (AES-256) bằng khoá riêng của tiện ích, chỉ trả cho trang edusoftweb.hcmiu.edu.vn; còn sau khi tắt Chrome hay tải lại tiện ích, mất khi gỡ tiện ích. Cách này chống đọc trộm file, nhưng ai ngồi được vào máy bạn vẫn dùng được tiện ích – nên đặt mật khẩu Windows.
+        Bỏ tick = chỉ giữ đến khi tắt Chrome.
+        Đúng giờ hẹn tiện ích tự đăng nhập; Edusoft báo ngoài giờ thì tự đăng xuất – đăng nhập lại (30 giây/lần, tối đa 20 lần). Sai mật khẩu thì dừng ngay, không thử lại.</div>
+    </div>
+  </details>
+
+  <div class="box">
+    <div class="box-h"><span>🔗 MÔN ĐĂNG KÝ</span><span class="muted" id="credits"></span></div>
+    <div id="courseList"></div>
+    <div id="grid" class="tt"></div>
+    <div id="noTime" class="hint"></div>
+    <div id="clashMsg" class="warn"></div>
+    <div class="row"><button class="btn ghost sm" id="syncReg" title="Mở trang Đăng ký môn học một lần (tự đăng nhập nếu đã lưu mật khẩu) để đọc môn đã lưu">🔄 Đồng bộ kết quả đăng ký từ Edusoft</button></div>
+  </div>
+
+  <details class="fold" id="pasteFold" open>
+    <summary>📋 Dán từ Edusoft – nhanh nhất</summary>
+    <div class="form">
+      <div class="hint" style="margin-top:0">Trang Đăng ký môn học → lọc môn → bôi đen các dòng lớp muốn học (dòng đầu = <b>nhóm chính</b>, các dòng sau cùng mã = <b>dự phòng</b>) → Ctrl+C → dán vào đây. Dán nhiều môn một lần được.</div>
+      <textarea id="pasteBox" spellcheck="false" placeholder="Dán các dòng lớp chép từ bảng Edusoft vào đây
+(hoặc kiểu chữ: 1. IS103IU – … – Nhóm 02 – Thứ Năm, tiết 4–6 – Lớp IELS25IU11)"></textarea>
+      <div id="pastePreview" class="preview"></div>
+      <div class="row"><button class="btn pri" id="pasteAdd">Thêm vào kế hoạch</button><button class="btn ghost" id="pasteReplace">Thay toàn bộ</button></div>
+      <div class="row"><button class="btn ghost sm" id="copyText">Chép kế hoạch dạng chữ</button><button class="btn ghost sm" id="copyTable">Chép dạng bảng (Excel)</button></div>
+    </div>
+  </details>
+
+
+  <details class="fold" id="replanFold">
+    <summary>🔁 Khi lớp hết chỗ: tự xếp lại <span class="badge ok" id="rpState">bật</span></summary>
+    <div class="form">
+      <label class="chk"><input type="checkbox" id="rpOn" checked> Nhóm chính và dự phòng đều hỏng → tự tìm nhóm khác không trùng lịch, chọn và lưu luôn</label>
+      <div class="hint" style="margin-top:6px">Ưu tiên khi xếp lại:</div>
+      <div class="opts">
+        <label class="chk"><input type="radio" name="rpPref" value="few" checked> Ít ngày học nhất</label>
+        <label class="chk"><input type="radio" name="rpPref" value="alternate"> Học cách ngày (tránh 2 ngày liền)</label>
+        <label class="chk"><input type="radio" name="rpPref" value="spread"> Rải đều, mỗi ngày nhẹ</label>
+        <label class="chk"><input type="checkbox" id="rpAdj"> Không học liền tiết</label>
+        <label class="chk"><input type="checkbox" id="rpMorning"> Tránh buổi sáng</label>
+        <label class="chk"><input type="checkbox" id="rpAfternoon"> Tránh buổi chiều</label>
+      </div>
+      <div class="days" id="rpDays"></div>
+      <div class="hint">Dùng danh sách lớp đã lấy (tab Xếp lịch → Lấy lớp) cộng với lớp tiện ích đọc được lúc đăng ký. Không tìm được lịch theo ý thì nới điều kiện (chỉ giữ: còn chỗ, đúng lớp K25, không trùng) và ghi rõ trong nhật ký.</div>
+    </div>
+  </details>
+
+  <details class="fold">
+    <summary>⚙ Tuỳ chọn kiểm tra</summary>
+    <div class="form">
+      <label>Mã lớp phải chứa<input id="requireClass" placeholder='25 (lớp K25) – để trống = bỏ kiểm tra'></label>
+      <label>Môn được phép có sẵn ngoài kế hoạch<input id="allowedExtra" placeholder="MP001IU"></label>
+      <label class="chk"><input type="checkbox" id="saveEach"> Lưu ngay sau mỗi môn chọn được (web sập giữa chừng cũng không mất môn đã chọn)</label>
+      <label class="chk"><input type="checkbox" id="autoSave"> Tự bấm “Lưu Đăng Ký” khi mọi thứ khớp (không chờ duyệt)</label>
+    </div>
+  </details>
+
+  <details class="fold" id="bbFold">
+    <summary>🧾 Hộp đen · lần chạy gần nhất <span class="muted sm" id="bbBadge"></span></summary>
+    <div class="form">
+      <div id="bbLast" role="status"><div class="hint">Chưa có lần chạy nào được ghi.</div></div>
+      <div class="hint">Ghi lại từng lần chạy ngay trên trang Edusoft, kể cả khi bạn không ngồi máy: đã chọn/lưu gì, lỗi gì, tiện ích tự xử lý ra sao. Chỉ lưu trong máy, không lưu mật khẩu, MSSV được che.</div>
+      <div class="row"><button type="button" class="btn ghost sm" id="bbExport" disabled>📦 Xuất hộp đen (JSON)</button><select id="bbPick" class="sm" hidden></select></div>
+    </div>
+  </details>
+</section>
+
+<!-- ======================= XẾP LỊCH ======================= -->
+<section class="pane" id="pane-gen">
+  <button class="card-btn orange" id="collect"><span class="cb-ic">📥</span><span><b>Lấy danh sách lớp từ Edusoft</b><small>Đọc tất cả nhóm của các môn (chỉ đọc, không tick)</small></span></button>
+  <div class="box" id="codeBox">
+    <div class="box-h"><span>🎯 MÔN CẦN XẾP</span><span class="muted sm" id="codeSem"></span></div>
+    <div id="codeChips" class="codechips"></div>
+    <div class="hint" id="codeHint">Tự lấy từ kế hoạch đăng ký và lộ trình kỳ tới. Muốn thêm tín chỉ: dán bảng lớp hoặc ảnh chụp có mã môn vào ô bên dưới. Bỏ tick môn không cần lấy lớp.</div>
+  </div>
+  <div class="drop" id="dropZone">
+    <div class="dz-h">📋 Dán bảng lớp hoặc ảnh chụp màn hình vào đây</div>
+    <div class="dz-s">Ctrl+V bảng chép từ Edusoft (như IUGen) hoặc ảnh chụp danh sách môn · kéo thả ảnh · <button class="link" id="pickImg" type="button">chọn ảnh</button></div>
+    <input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
+    <textarea id="tableBox" spellcheck="false" placeholder="Bấm vào đây rồi Ctrl+V (chữ hoặc ảnh)"></textarea>
+    <div class="ocrbar" id="ocrBar" hidden><i></i></div>
+    <div id="tablePreview" class="preview"></div>
+    <div class="row"><button class="btn pri" id="tableAdd" hidden>Thêm vào danh sách lớp</button><button class="btn ghost" id="codesAdd" hidden>➕ Thêm mã vào Môn cần xếp</button></div>
+  </div>
+  <div class="box">
+    <div class="box-h"><span>📚 LỚP ĐÃ LẤY</span><button class="link" id="clearPool">xoá hết</button></div>
+    <div id="poolSum"></div>
+    <div class="hint">Bấm vào môn để bỏ tick lớp không muốn học (giảng viên, phòng…).</div>
+  </div>
+  <div class="box">
+    <div class="box-h"><span>🎛 ĐIỀU KIỆN</span></div>
+    <div class="opts">
+      <label class="chk"><input type="checkbox" id="oOpen" checked> Chỉ lớp còn chỗ</label>
+      <label class="chk"><input type="checkbox" id="oAdj"> Không học liền tiết</label>
+      <label class="chk"><input type="checkbox" id="oMorning"> Tránh buổi sáng</label>
+      <label class="chk"><input type="checkbox" id="oAfternoon"> Tránh buổi chiều</label>
+      <label class="chk"><input type="checkbox" id="oClass" checked> Mã lớp chứa <input id="oClassVal" class="mini" value="25"></label>
+      <label class="chk" id="keepRegWrap"><input type="checkbox" id="oKeepReg" checked> Giữ nguyên môn đã đăng ký <span class="muted" id="keepRegN"></span></label>
+      <label class="chk"><input type="checkbox" id="oSyncDel"> Xoá lớp ở đây thì bỏ luôn khỏi kế hoạch đăng ký (không hỏi)</label>
+    </div>
+    <div class="days" id="avoidDays"></div>
+  </div>
+  <button class="btn pri wide big" id="generate">⚙ Xếp lịch</button>
+  <div id="genResult"></div>
+</section>
+
+<!-- ======================= LỘ TRÌNH ======================= -->
+<section class="pane" id="pane-road">
+  <div id="rmWelcome" class="box" hidden>
+    <div class="box-h">🎓 LỘ TRÌNH CỦA BẠN</div>
+    <p>Đọc chương trình đào tạo của bạn để xem tín chỉ, nhóm tự chọn và kế hoạch từng kỳ.</p>
+    <div class="hint">Bấm “Cập nhật từ Edusoft” bên dưới. Nếu được yêu cầu, hãy đăng nhập trên trang trường. Lộ trình chỉ đọc thông tin và lập kế hoạch trên máy.</div>
+  </div>
+  <div class="prog card2">
+    <div class="pg-top"><div><div class="pg-big"><span id="pgDone">0</span><small> / <span id="pgTotal">0</span> TC</small></div>
+      <div class="pg-sub" id="pgSub"></div></div>
+      <div class="ring" id="pgRing"><span id="pgPct">0%</span></div></div>
+    <div class="bar"><i class="b-done" id="bDone"></i><i class="b-reg" id="bReg"></i><i class="b-plan" id="bPlan"></i></div>
+    <div class="legend"><span><i class="d-done"></i>Đã học <b id="lgDone"></b></span><span><i class="d-reg"></i>Đã đăng ký <b id="lgReg"></b></span><span><i class="d-plan"></i>Kế hoạch <b id="lgPlan"></b></span><span><i class="d-left"></i>Chưa xếp <b id="lgLeft"></b></span></div>
+    <div class="row sync"><button class="btn ghost sm" id="syncCtdt">🔄 Cập nhật từ Edusoft</button><span class="muted sm" id="syncInfo"></span></div>
+  </div>
+
+  <div id="rmProfileBox" class="box" hidden>
+    <label for="rmProfile" class="box-h" id="rmProfileLabel">HỒ SƠ MỤC TIÊU</label>
+    <select id="rmProfile"></select><div class="hint" id="rmSuggest"></div>
+  </div>
+  <div class="box" id="rmRestoreBox" hidden>
+    <div class="box-h">CTĐT VỪA ĐƯỢC CẬP NHẬT</div>
+    <p class="hint">Không thể xác nhận đây là cùng người dùng. Chỉ phục hồi lựa chọn cũ nếu đây là lộ trình của bạn.</p>
+    <div class="row"><button type="button" class="btn ghost sm" id="rmRestore">Phục hồi lựa chọn của tôi</button><button type="button" class="btn ghost sm" id="rmFresh">Dùng CTĐT mới</button></div>
+  </div>
+  <div id="rmChange"></div>
+  <div class="box">
+    <div class="srch"><input id="rmQ" type="search" placeholder="🔎 Tìm môn theo mã hoặc tên…" autocomplete="off"></div>
+    <div id="rmResults"></div>
+  </div>
+
+  <div class="box" id="rmNextBox" hidden>
+    <div class="box-h"><span>💡 GỢI Ý KỲ SAU</span><span class="muted sm" id="rmNextInfo"></span></div>
+    <div id="rmNext"></div>
+    <div class="hint">Theo CTĐT của bạn: môn rớt cần học lại → môn bắt buộc trễ hạn → đúng kỳ → tự chọn hợp hướng đi. Chỉ là gợi ý – kiểm tra lớp mở và hỏi cố vấn trước khi đăng ký.</div>
+  </div>
+
+  <div class="box">
+    <div class="box-h"><span>📘 BẮT BUỘC</span><span class="muted" id="mandInfo"></span></div>
+    <div class="mbar"><i id="mandBar"></i></div>
+    <div id="mandMissing" class="hint"></div>
+  </div>
+
+  <div class="box">
+    <div class="box-h"><span>🧩 TỰ CHỌN</span><span class="muted" id="elInfo"></span></div>
+    <div id="groups"></div>
+    <div class="hint" id="rmLegacyHelp" hidden>Bấm vào môn để chọn/bỏ chọn. <b>Màu</b>: xanh lá = đã học · vàng = đã đăng ký · cam = đã chọn vào kế hoạch · trắng = chưa chọn.<br><b>Dấu</b> (chỉ là gợi ý, không phải bắt buộc): ★ ưu tiên 1 · ☆ ưu tiên 2 · ⛔ không nên.<br>Mỗi nhóm chỉ cần đủ số TC ghi bên phải (3 TC = 1 môn; nhóm tự do 6 TC = 2 môn). Chọn thêm vẫn được học, hiện "+dư".</div>
+    <div class="hint" id="rmGeneralHelp" hidden></div>
+    <div class="row"><button class="btn ghost sm" id="rmEduAll">🖍 Tô màu kế hoạch trên trang CTĐT Edusoft</button></div>
+  </div>
+
+  <div class="box" id="rmCareerBox" hidden>
+    <div class="box-h"><span id="rmCareerLabel">🎯 ĐỊNH HƯỚNG NGHỀ 2030–2031</span></div>
+    <div id="career"></div>
+    <div class="hint" id="rmCareerHint">Đếm môn đã học / đăng ký / có trong kế hoạch cho từng mảng. Rê chuột lên môn tự chọn để xem môn đó phục vụ mảng nào.</div>
+  </div>
+
+  <div class="box">
+    <div class="box-h"><span>🎯 MỤC TIÊU TỐT NGHIỆP</span></div>
+    <select id="target"></select>
+    <label id="rmSummerBox" class="chk" hidden><input type="checkbox" id="rmSummer"> Xếp cả học kỳ hè (mặc định 9 TC)</label>
+    <div class="row"><button class="btn pri" id="autoPlan">⚙ Tự xếp lại kế hoạch</button><button class="btn ghost" id="agreedPlan" title="Kế hoạch mẫu 4 năm">↺ Kế hoạch mẫu</button></div>
+    <div id="targetInfo" class="hint"></div>
+  </div>
+
+  <div class="box">
+    <div class="box-h"><span>🗂 KẾ HOẠCH TỪNG KỲ</span><span class="muted sm" id="planSum"></span></div>
+    <div id="sems"></div>
+    <div id="unplanned"></div>
+  </div>
+
+  <details class="fold">
+    <summary>⚙ Cài đặt lộ trình &amp; sao lưu</summary>
+    <div class="form">
+      <div id="rmSettingsProfile"></div>
+      <label class="chk"><input type="checkbox" id="rmAuto"> Tự cân lại kế hoạch khi đăng ký hoặc CTĐT trên Edusoft thay đổi</label>
+      <label>Tổng tín chỉ tốt nghiệp (để trống = tự tính: bắt buộc + tự chọn)<input id="rmTotal" type="number" min="100" max="200" placeholder="150"></label>
+      <div class="hint" style="margin-top:6px">Tín chỉ tự chọn phải học mỗi nhóm <b>(hỏi lại cố vấn để chắc chắn)</b>:</div>
+      <div class="greq" id="groupReq"></div>
+      <div class="row"><button class="btn ghost sm" id="rmExport">⬇ Xuất (JSON)</button><button class="btn ghost sm" id="rmImportBtn">⬆ Nhập</button><button class="btn ghost sm" id="rmCopy">📋 Chép dạng chữ</button>
+        <input type="file" id="rmImport" accept=".json" style="display:none"></div>
+    </div>
+  </details>
+</section>
+
+<!-- ======================= KHẢO SÁT ======================= -->
+<section class="pane" id="pane-svy">
+  <div class="hero blue">
+    <div class="hero-ic">⭐</div>
+    <div class="hero-tx"><div class="h">Khảo sát trên qato</div><div class="s">Đánh giá môn học, Chất lượng dịch vụ, Sinh viên năm nhất – một lần bấm cho cả hàng đợi MSSV</div></div>
+  </div>
+  <div class="form card">
+    <div class="svk"><div class="muted sm">Làm những phiếu nào</div>
+      <label class="chk"><input type="checkbox" id="skCourse" checked> Đánh giá môn học <span class="muted sm">(từng giảng viên, chạy song song)</span></label>
+      <label class="chk"><input type="checkbox" id="skService"> Chất lượng dịch vụ dành cho sinh viên</label>
+      <label class="chk"><input type="checkbox" id="skFirst"> Sinh viên năm nhất <span class="muted sm" id="skFirstHint"></span></label>
+    </div>
+    <div id="sCourseBox">
+      <div class="f2"><label>Năm học<input id="sYear" list="yearList" placeholder="2026-2027"></label>
+        <label>Học kỳ<select id="sSem"><option>1</option><option>2</option><option>3</option></select></label></div>
+      <datalist id="yearList"><option value="2026-2027"><option value="2027-2028"><option value="2028-2029"><option value="2029-2030"></datalist>
+    </div>
+    <label>Mã số sinh viên <span class="muted sm">(nhiều mã: mỗi dòng một mã – xong mã này tự làm mã kế tiếp)</span><textarea id="sSid" class="svq" spellcheck="false" placeholder="Mỗi dòng một MSSV"></textarea></label>
+    <label id="sParBox">Chạy song song (phiếu môn học)<select id="sPar"><option value="1">1 giảng viên một lúc</option><option value="2" selected>2 khung cùng lúc</option><option value="3">3 khung cùng lúc</option></select></label>
+    <details class="fold" id="fyFold">
+      <summary>🎓 Phiếu năm nhất – câu hỏi về bạn <span class="muted sm">(không bắt buộc)</span></summary>
+      <div class="form">
+        <div class="hint" style="margin-top:0">Phần đánh giá (thang 1–5) tiện ích điền 4–5. Ba câu dưới là thông tin thật của bạn nên chỉ điền đúng như bạn chọn ở đây – để trống thì để trống trên phiếu (qato không bắt buộc). Chỉ áp dụng khi chạy <b>một</b> MSSV: tiện ích không điền thông tin của mình cho người khác.</div>
+        <div class="muted sm" style="margin-top:6px">Biết đến IU qua kênh nào <span id="fyChN">(tối đa 3)</span></div>
+        <div class="opts" id="fyCh">
+          <label class="chk"><input type="checkbox" value="search"> Tìm kiếm trên mạng</label>
+          <label class="chk"><input type="checkbox" value="social"> Mạng xã hội</label>
+          <label class="chk"><input type="checkbox" value="family"> Bạn bè / người thân</label>
+          <label class="chk"><input type="checkbox" value="teacher"> Giáo viên THPT</label>
+          <label class="chk"><input type="checkbox" value="fair"> Tư vấn / ngày hội tuyển sinh</label>
+          <label class="chk"><input type="checkbox" value="alumni"> Cựu sinh viên</label>
+          <label class="chk"><input type="checkbox" value="pub"> Ấn phẩm tuyển sinh</label>
+          <label class="chk"><input type="checkbox" value="other"> Khác</label>
+        </div>
+        <label>Trước khi vào trường, bạn hiểu về ngành đến đâu<select id="fyMj"><option value="">— để trống —</option><option value="m0">Không biết gì</option><option value="m1">Biết rất ít</option><option value="m2">Hiểu cơ bản</option><option value="m3">Hiểu khá</option><option value="m4">Hiểu rất rõ</option></select></label>
+        <div class="muted sm" style="margin-top:6px">Khó khăn thời gian đầu</div>
+        <div class="opts" id="fyDf">
+          <label class="chk"><input type="checkbox" value="academic"> Học tập – học vụ</label>
+          <label class="chk"><input type="checkbox" value="research"> Nghiên cứu khoa học</label>
+          <label class="chk"><input type="checkbox" value="dorm"> Chỗ ở / ký túc xá</label>
+          <label class="chk"><input type="checkbox" value="money"> Tài chính / học phí</label>
+          <label class="chk"><input type="checkbox" value="transport"> Đi lại</label>
+          <label class="chk"><input type="checkbox" value="other"> Khác</label>
+        </div>
+      </div>
+    </details>
+    <div class="row"><button class="btn green wide" id="sStart">▶ Bắt đầu</button><button class="btn red" id="sStop">⏹ Dừng</button></div>
+    <div id="sProg" class="hint"></div>
+    <div class="hint">Câu đánh giá được chọn mức 4–5; phiếu môn học ghi “Không” ở ô góp ý. Phiếu đã làm hoặc đợt đang đóng thì tự bỏ qua và ghi lại. Nếu qato bắt buộc một câu hỏi thông tin về bạn, tiện ích dừng, tô đỏ câu đó để bạn tự chọn rồi bấm ▶ Tiếp tục trên trang. Các khung gửi phiếu cách nhau ít nhất 1,5 giây.</div>
+  </div>
+</section>
+
+</main>
+<div id="status" class="status"></div>
+<div id="toast" class="toast"></div>
+<div id="iu-pet" aria-hidden="true"></div>
+<footer id="iu-footer">Thiết kế bởi Quyền Nguyễn · Trợ lý IU của bạn</footer>
+<dialog class="iu-about" id="iu-about"><h2>IU Helper</h2>
+  <p>Trợ lý đăng ký môn, xếp lịch, theo dõi lộ trình tín chỉ và khảo sát cho sinh viên HCMIU. Mọi dữ liệu (kế hoạch, lộ trình, két mật khẩu nếu bạn bật) chỉ nằm trong trình duyệt của bạn; tiện ích chỉ làm việc trên Edusoft và qato của trường.</p>
+  <button id="iu-about-close" type="button">Đóng</button></dialog>
+
+<script src="common.js"></script>
+<script src="roadmap.js"></script>
+<script src="reg-blackbox.js"></script>
+<script src="popup.js"></script>
+<script src="roadmap-ui.js"></script>
+<script src="schedule/ocr.js"></script>
+<script src="theme/motion.js"></script>
+<script src="theme/season.js"></script>
+<script src="theme/theme.js"></script>
+<script src="fx/fx.js"></script>
+<script src="pets/sprites.js"></script>
+<script src="pets/pets.js"></script>
+</body>
+</html>
