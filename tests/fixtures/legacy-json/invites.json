@@ -1,0 +1,35 @@
+[
+ {
+  "code": "IU-XYRR4U-9A13",
+  "kind": "any",
+  "note": "a",
+  "price": 10000,
+  "paid": true,
+  "method": "",
+  "createdAt": 1797579279234,
+  "usedAt": 1797579279238,
+  "orderId": "ORD-20261218-2C81"
+ },
+ {
+  "code": "IU-POSNC6-4910",
+  "kind": "any",
+  "note": "a",
+  "price": 10000,
+  "paid": true,
+  "method": "",
+  "createdAt": 1797579279235,
+  "usedAt": null,
+  "orderId": null
+ },
+ {
+  "code": "IU-MAEIUZ-8F06",
+  "kind": "any",
+  "note": "a",
+  "price": 10000,
+  "paid": true,
+  "method": "",
+  "createdAt": 1797579279236,
+  "usedAt": null,
+  "orderId": null
+ }
+]
