@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { parsePlanText, hasCredentialAssignment } = require('./parser');
 // Cùng mẫu với IU_CODE_RE trong extension/common.js (tệp đó không xuất biến này; tests/unit_gio.js đối chiếu hai bản).
-const IU_CODE_RE = /^[A-Z]{2,5}\d{3}[A-Z]{0,3}$/;
+const IU_CODE_RE = /^[A-Z]{2,5}\d{3,4}[A-Z]{0,3}$/;
 const validDay = (v) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const [y, m, d] = v.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
 const CART_MAX = 15, CART_KINDS = ['main', 'improve'];
 

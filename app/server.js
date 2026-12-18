@@ -40,16 +40,21 @@ function readJson(req, limit = 64 * 1024) {
   });
 }
 const STATIC_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png' };
-function serveFile(res, file) {
+function serveFile(res, file, vendorType) {
   const ext = path.extname(file);
-  if (!STATIC_TYPES[ext]) fail(404);
+  if (!STATIC_TYPES[ext] && !vendorType) fail(404);
   let st; try { st = fs.statSync(file); } catch { fail(404); }
   if (!st.isFile() || st.size > 4 * 1024 * 1024) fail(404);
   // Tệp tĩnh (css/js/ảnh/phông) cho phép Cloudflare giữ bản sao 10 phút → giờ cao điểm phần lớn yêu cầu không chạm tới máy chạy app.
-  // index.html luôn hỏi lại (no-cache); khi đổi bản thì tăng ?v= trong index.html.
-  res.setHeader('Cache-Control', ext === '.woff2' ? 'public, max-age=604800, immutable' : ext === '.html' ? 'no-cache' : 'public, max-age=600');
-  send(res, 200, fs.readFileSync(file), STATIC_TYPES[ext]);
+  // index.html luôn hỏi lại (no-cache); khi đổi bản thì tăng ?v= trong index.html. Bộ đọc ảnh (vendor) giữ 7 ngày.
+  res.setHeader('Cache-Control', vendorType ? 'public, max-age=604800' : ext === '.woff2' ? 'public, max-age=604800, immutable' : ext === '.html' ? 'no-cache' : 'public, max-age=600');
+  send(res, 200, fs.readFileSync(file), vendorType || STATIC_TYPES[ext]);
 }
+// Bộ đọc ảnh CTĐT trên máy khách (Tesseract.js trong extension/schedule/vendor): chỉ đúng các tệp này, không gì khác trong extension/
+const VENDOR_OCR = { 'tesseract.min.js': 'application/javascript; charset=utf-8', 'worker.min.js': 'application/javascript; charset=utf-8', 'tesseract-core-lstm.js': 'application/javascript; charset=utf-8',
+  'tesseract-core-lstm.wasm': 'application/wasm', 'eng.traineddata': 'application/octet-stream',
+  'NOTICE.txt': 'text/plain; charset=utf-8', 'Tesseract.js.LICENSE.txt': 'text/plain; charset=utf-8', 'Tesseract-core.LICENSE.txt': 'text/plain; charset=utf-8', 'eng.LICENSE.txt': 'text/plain; charset=utf-8' };
+const vendorOcr = (url) => { const m = /^\/vendor\/ocr\/([A-Za-z.-]+)$/.exec(url); return m && Object.hasOwn(VENDOR_OCR, m[1]) ? { file: path.join(EXT, 'schedule', 'vendor', m[1]), type: VENDOR_OCR[m[1]] } : null; };
 // Tệp tĩnh: chỉ những tên cố định, không ghép đường dẫn từ URL
 function staticFile(dir, url) {
   if (url === '/' || url === '/index.html') return path.join(dir, 'index.html');
@@ -419,7 +424,8 @@ function createServers({ store, orchestrator, creds, bb, tunnel = null, ket = nu
   async function publicWeb(req, res) {
     const cfg = store.getConfig();
     const ts = cfg.turnstileSiteKey && cfg.turnstileSecret;
-    securityHeaders(res, `default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'${ts ? ' ' + TS : ''}; frame-src ${ts ? TS : "'none'"}; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'`);
+    // 'wasm-unsafe-eval' + worker-src 'self': chỉ để Tesseract (bộ đọc ảnh CTĐT) dịch WebAssembly trong worker cùng nguồn – không cho eval chuỗi JS
+    securityHeaders(res, `default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'${ts ? ' ' + TS : ''}; worker-src 'self'; frame-src ${ts ? TS : "'none'"}; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'`);
     res.setHeader('Strict-Transport-Security', 'max-age=31536000'); res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     const url = req.url.split('?')[0], m = req.method, ip = guard.ipOf(req);
     if (guard.banned(ip)) { guard.count('chặn IP'); fail(403, 'IP của bạn đang bị tạm chặn vì thao tác bất thường. Thử lại sau.'); }
@@ -429,6 +435,7 @@ function createServers({ store, orchestrator, creds, bb, tunnel = null, ket = nu
     // chỉ trả 429, KHÔNG tính là đáng ngờ để tự chặn – chỉ thao tác sai (mã sai, bẫy bot…) mới dẫn tới chặn IP.
     if (m !== 'POST' && !url.startsWith('/api/')) {
       if (!guard.hit('static:' + ip, 3000, 60000)) { guard.count('quá tải tệp tĩnh'); fail(429); }
+      const v = vendorOcr(url); if (v) return serveFile(res, v.file, v.type);
       const f = staticFile(path.join(__dirname, 'web'), url); if (!f) fail(404); return serveFile(res, f);
     }
     if (!guard.hit('all:' + ip, 600, 60000)) { guard.count('Gửi quá nhiều yêu cầu'); fail(429); }
