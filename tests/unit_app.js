@@ -46,7 +46,7 @@ async function call(port, p, body, { ip = '203.0.113.5', method, headers = {} } 
   console.log('— VietQR');
   ok(crc16('123456789') === '29B1', 'CRC16-CCITT chuẩn');
   const q = vietQr({ bin: '970436', account: '0123456789', amount: 50000, memo: memoFor('ORD-20261218-AB12') });
-  ok(q.startsWith('000201010212') && q.includes('A000000727') && q.includes('970436') && q.includes('5405' + '50000') && q.includes('IUH 20261218AB12') && crc16(q.slice(0, -4)) === q.slice(-4), 'chuỗi EMVCo có BIN, STK, số tiền, nội dung, CRC đúng');
+  ok(q.startsWith('000201010212') && q.includes('A000000727') && q.includes('970436') && q.includes('5405' + '50000') && q.includes('IUH20261218AB12') && crc16(q.slice(0, -4)) === q.slice(-4), 'chuỗi EMVCo có BIN, STK, số tiền, nội dung, CRC đúng');
 
   console.log('— MSSV → ngành, nội dung chuyển khoản');
   const pm = parseMssv('ititiu24001');
@@ -170,12 +170,12 @@ async function call(port, p, body, { ip = '203.0.113.5', method, headers = {} } 
     ok(r.body.order.status === 'awaiting_payment', 'đơn mới chờ thanh toán');
     ok((await hook(sepay(101, 50000, 'MBVCB ' + memo1), 'sai-khoa-0000000000')).status === 401, 'sai khoá → 401');
     const in0 = (await call(D, '/api/ledger')).body.summary.today.in;
-    r = await hook(sepay(101, 50000, 'MBVCB ' + memo1.replace(' ', '')));
+    r = await hook(sepay(101, 50000, 'MBVCB.' + memo1 + '.CT tu 0123'));
     ok(r.status === 200 && r.body.success && r.body.results[0].status === 'partial', 'chuyển thiếu 50.000đ → "partial"');
     ok(store.getOrder(w1).status === 'awaiting_payment' && store.getOrder(w1).paidAmount === 50000, 'đơn vẫn chờ, ghi đã nhận 50.000đ');
     r = await hook(sepay(101, 50000, 'MBVCB ' + memo1));
     ok(r.body.results[0].status === 'duplicate', 'gửi trùng giao dịch → bỏ qua');
-    r = await hook(sepay(102, 30000, memo1));
+    r = await hook(sepay(102, 30000, 'chuyen tien', { code: memo1 }));
     ok(r.body.results[0].status === 'matched' && store.getOrder(w1).status === 'queued' && store.getOrder(w1).payStatus === 'paid', 'chuyển nốt 30.000đ → đủ tiền, đơn tự vào hàng đợi');
     ok((await call(D, '/api/ledger')).body.summary.today.in - in0 === 80000, 'sổ thu tăng đúng 80.000đ (không ghi trùng)');
     r = await call(P, '/api/orders', { kind: 'survey', studentCode: 'ITITIU24012', surveyKinds: ['course'], surveyYear: '2026-2027', surveySem: '2', consent: true, elapsed: 3000 }, { ip: '198.51.100.72' });
