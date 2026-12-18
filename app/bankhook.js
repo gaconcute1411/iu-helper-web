@@ -27,7 +27,7 @@ function normalize(body) {
   if (body && typeof body === 'object' && 'transferAmount' in body) {              // SePay
     if (String(body.transferType || 'in').toLowerCase() !== 'in') return out;
     out.push({ txId: 'sepay:' + (body.id ?? body.referenceCode), provider: 'SePay', amount: num(body.transferAmount),
-      content: String(body.content || body.description || ''), account: String(body.accountNumber || ''), at: Date.parse(body.transactionDate) || Date.now() });
+      content: [body.code, body.content || body.description].filter(Boolean).join(' '), account: String(body.accountNumber || ''), at: Date.parse(body.transactionDate) || Date.now() });
     return out;
   }
   if (body && typeof body === 'object' && 'data' in body) {                       // Casso (data là 1 giao dịch hoặc mảng)
