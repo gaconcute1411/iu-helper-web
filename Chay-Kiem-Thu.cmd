@@ -16,4 +16,5 @@ if not exist "%TEMP%" mkdir "%TEMP%"
 "%NODE%" "%~dp0tests\unit_dieu_phoi.js"
 "%NODE%" "%~dp0tests\unit_gio_api.js"
 "%NODE%" "%~dp0tests\unit_bang_dieu_khien.js"
+"%NODE%" "%~dp0tests\unit_ocr_ctdt.js"
 pause

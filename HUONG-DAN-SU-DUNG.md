@@ -97,6 +97,7 @@ MSSV khách nhập trên web được đối chiếu với bảng tiền tố ng
 ## 4b. Đăng ký hộ theo CTĐT (bản 2.2)
 **Khách làm gì trên web (tab Đặt đăng ký):**
 1. ⭐ Đọc CTĐT tự động: nhập MSSV + mật khẩu 2 lần. Một slot rảnh đăng nhập Edusoft của khách, chỉ đọc trang Xem CTĐT rồi đăng xuất (tối đa 3 lần/ngày mỗi MSSV, 10 lần/giờ mỗi IP).
+   - Hoặc 📷 **Gửi ảnh CTĐT**: khách chụp 1–6 ảnh trang Xem CTĐT; trình duyệt của khách tự quét chữ (ảnh không gửi lên máy chủ). Cách này luôn bật, kể cả khi tắt Đọc CTĐT tự động. Môn cải thiện qua đường ảnh được tính giá môn chính (máy chủ không xác minh được "đã học"). Lần đầu trình duyệt tải ~7 MB thư viện đọc chữ.
 2. Bảng môn: tích môn chưa học vào giỏ; môn học cải thiện gõ mã vào ô riêng (chỉ nhận môn CTĐT ghi là đã học).
 3. Giỏ hàng: số tiền, thời khoá biểu dự kiến, **ngày đăng ký chính thức** của khoá mình (máy chạy lúc 08:00 ngày đó) + ô xác nhận ngày.
 4. Thanh toán VietQR, hạn 30 phút (máy chờ thêm 15 phút ân hạn rồi mới huỷ). Tiền về là hiện popup thành công.
