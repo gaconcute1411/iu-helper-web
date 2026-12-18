@@ -1,0 +1,17 @@
+name: Kiem thu
+on:
+  push:
+  pull_request:
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kiem tra cu phap
+        run: for f in app/*.js app/web/web.js app/public/app.js extension/*.js tests/*.js; do node --check "$f"; done
+      - name: Kiem thu khong can Chrome
+        run: node tests/unit_app.js && node tests/unit_db.js

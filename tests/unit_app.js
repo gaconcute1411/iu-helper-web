@@ -8,6 +8,8 @@ const { ChromeOrchestrator } = require(path.join(APP, 'chrome-orchestrator'));
 const { createServers } = require(path.join(APP, 'server'));
 const { BlackBox } = require(path.join(APP, 'blackbox'));
 const { vietQr, crc16, memoFor } = require(path.join(APP, 'vietqr'));
+const { parseMssv } = require(path.join(APP, 'mssv'));
+const bankhook = require(path.join(APP, 'bankhook'));
 
 let pass = 0, failN = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓', m); } else { failN++; console.log('  ✗', m); } };
@@ -45,6 +47,15 @@ async function call(port, p, body, { ip = '203.0.113.5', method, headers = {} } 
   ok(crc16('123456789') === '29B1', 'CRC16-CCITT chuẩn');
   const q = vietQr({ bin: '970436', account: '0123456789', amount: 50000, memo: memoFor('ORD-20261218-AB12') });
   ok(q.startsWith('000201010212') && q.includes('A000000727') && q.includes('970436') && q.includes('5405' + '50000') && q.includes('IUH 20261218AB12') && crc16(q.slice(0, -4)) === q.slice(-4), 'chuỗi EMVCo có BIN, STK, số tiền, nội dung, CRC đúng');
+
+  console.log('— MSSV → ngành, nội dung chuyển khoản');
+  const pm = parseMssv('ititiu24001');
+  ok(pm.ok && pm.major === 'Công nghệ Thông tin' && pm.cohort === 2024 && pm.verified, 'ITITIU24001 → Công nghệ Thông tin, K24');
+  ok(parseMssv('XYZWIU25001').ok && !parseMssv('XYZWIU25001').verified, 'tiền tố lạ → "chưa xác minh", không đoán');
+  ok(!parseMssv('abc').ok, 'sai dạng → không nhận');
+  ok(bankhook.orderIdFromContent('MBVCB.3278907687.IUH20261218AB12.CT tu 0123') === 'ORD-20261218-AB12', 'nội dung CK bị ngân hàng dính chữ vẫn tìm ra mã đơn');
+  ok(bankhook.orderIdFromContent('iuh 20261218ab12 chuyen tien') === 'ORD-20261218-AB12', 'chữ thường, có dấu cách vẫn khớp');
+  ok(bankhook.orderIdFromContent('IUH 20261218AB123') === null && bankhook.orderIdFromContent('chuyen tien hoc phi') === null, 'không có mã hợp lệ → không khớp bừa');
 
   console.log('— Kho, dòng tiền, hộp đen, API');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dkhp-unit-'));
@@ -123,6 +134,7 @@ async function call(port, p, body, { ip = '203.0.113.5', method, headers = {} } 
     ok(r.status === 201 && r.body.order.status === 'awaiting_payment' && r.body.order.payment.amount === 20000, 'đơn khảo sát chờ thanh toán 20.000đ');
     store.updateConfig({ payExpireMin: 0 }); await orch._housekeeping(Date.now() + 1000, store.getConfig()); store.updateConfig({ payExpireMin: 360 });
     ok(store.getOrder(r.body.id).status === 'cancelled', 'quá hạn thanh toán → tự huỷ');
+    const expiredId = r.body.id;
 
     console.log('— Turnstile, Cloudflare, bảng điều khiển');
     await call(D, '/api/config', { turnstileSiteKey: '0x4AAAAAAA-test', turnstileSecret: '0x4AAAAAAA-secret' }, { method: 'PATCH' });
@@ -144,6 +156,53 @@ async function call(port, p, body, { ip = '203.0.113.5', method, headers = {} } 
     r = await fetch(`http://127.0.0.1:${P}/api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' }, body: '{}' });
     ok(r.status === 403, 'web khách: Origin lạ → 403');
     r = await call(P, '/api/config'); ok(r.status === 404, 'web khách không có API quản trị');
+
+    console.log('— Tự xác nhận chuyển khoản (webhook SePay/Casso)');
+    const HOOK = 'khoa-webhook-thu-nghiem-123456';
+    const hook = (body, key = HOOK, hdr = 'Authorization') => call(P, '/api/pay/webhook', body, { ip: '203.0.113.200', headers: { [hdr]: hdr === 'Authorization' ? 'Apikey ' + key : key } });
+    const sepay = (id, amount, content, extra = {}) => ({ id, gateway: 'Vietcombank', transactionDate: '2026-12-18 14:02:37', accountNumber: '0123456789', code: null, content, transferType: 'in', transferAmount: amount, referenceCode: 'FT' + id, description: '', ...extra });
+    ok((await hook(sepay(1, 1000, 'x'))).status === 404, 'chưa đặt khoá → webhook tắt (404)');
+    ok((await call(D, '/api/config', { payWebhookSecret: 'ngan' }, { method: 'PATCH' })).status === 400, 'khoá quá ngắn → từ chối');
+    await call(D, '/api/config', { payWebhookSecret: HOOK }, { method: 'PATCH' });
+    ok((await call(D, '/api/config')).body.config.payWebhookSecret === '', 'không trả khoá webhook ra ngoài');
+    r = await call(P, '/api/orders', { ...base, studentCode: 'ITITIU24011', sealed: sealFor(creds, 'ITITIU24011', PW) }, { ip: '198.51.100.71' });
+    const w1 = r.body.id, memo1 = memoFor(w1);
+    ok(r.body.order.status === 'awaiting_payment', 'đơn mới chờ thanh toán');
+    ok((await hook(sepay(101, 50000, 'MBVCB ' + memo1), 'sai-khoa-0000000000')).status === 401, 'sai khoá → 401');
+    const in0 = (await call(D, '/api/ledger')).body.summary.today.in;
+    r = await hook(sepay(101, 50000, 'MBVCB ' + memo1.replace(' ', '')));
+    ok(r.status === 200 && r.body.success && r.body.results[0].status === 'partial', 'chuyển thiếu 50.000đ → "partial"');
+    ok(store.getOrder(w1).status === 'awaiting_payment' && store.getOrder(w1).paidAmount === 50000, 'đơn vẫn chờ, ghi đã nhận 50.000đ');
+    r = await hook(sepay(101, 50000, 'MBVCB ' + memo1));
+    ok(r.body.results[0].status === 'duplicate', 'gửi trùng giao dịch → bỏ qua');
+    r = await hook(sepay(102, 30000, memo1));
+    ok(r.body.results[0].status === 'matched' && store.getOrder(w1).status === 'queued' && store.getOrder(w1).payStatus === 'paid', 'chuyển nốt 30.000đ → đủ tiền, đơn tự vào hàng đợi');
+    ok((await call(D, '/api/ledger')).body.summary.today.in - in0 === 80000, 'sổ thu tăng đúng 80.000đ (không ghi trùng)');
+    r = await call(P, '/api/orders', { kind: 'survey', studentCode: 'ITITIU24012', surveyKinds: ['course'], surveyYear: '2026-2027', surveySem: '2', consent: true, elapsed: 3000 }, { ip: '198.51.100.72' });
+    const w2 = r.body.id;
+    r = await hook({ error: 0, data: [{ id: 555, tid: 'TT555', description: 'CT ' + memoFor(w2) + ' khao sat', amount: 25000, when: '2026-12-18 14:10:00', bank_sub_acc_id: '0123456789' }] }, HOOK, 'Secure-Token');
+    ok(r.body.results[0].status === 'over' && store.getOrder(w2).status === 'queued' && /dư 5\.000đ/.test(store.getOrder(w2).payNote), 'Casso: chuyển dư 5.000đ → vẫn chạy, ghi chú cần hoàn phần dư');
+    r = await call(P, '/api/orders', { ...base, studentCode: 'ITITIU24013', sealed: sealFor(creds, 'ITITIU24013', PW) }, { ip: '198.51.100.73' });
+    const w3 = r.body.id;
+    await hook(sepay(103, 20000, memoFor(w3)));
+    store.updateConfig({ payExpireMin: 0 });
+    await orch._housekeeping(Date.now() + 1000, store.getConfig()); store.updateConfig({ payExpireMin: 360 });
+    ok(store.getOrder(w3).status === 'awaiting_payment', 'đơn đã nhận một phần tiền → không tự huỷ khi quá hạn');
+    r = await hook(sepay(107, 20000, memoFor(expiredId)));
+    ok(r.body.results[0].status === 'late' && store.getOrder(expiredId).status === 'cancelled', 'tiền về sau khi đơn đã huỷ → "late", báo cần hoàn, không tự chạy');
+    r = await hook(sepay(104, 80000, 'chuyen tien dang ky mon'));
+    ok(r.body.results[0].status === 'unmatched', 'nội dung không có mã đơn → "chưa khớp", tiền vẫn vào sổ');
+    r = await hook(sepay(105, 80000, memoFor(w3), { accountNumber: '9999888877' }));
+    ok(r.body.results[0].status === 'ignored_account', 'tiền vào tài khoản khác → bỏ qua');
+    r = await hook(sepay(106, 80000, memoFor(w3), { transferType: 'out' }));
+    ok(r.body.results.length === 0, 'tiền ra → bỏ qua');
+    const btx = (await call(D, '/api/banktx')).body.tx;
+    ok(btx.some((t) => t.status === 'unmatched' && t.amount === 80000), 'bảng điều khiển thấy khoản chưa khớp');
+    r = await call(D, '/api/banktx/assign', { txId: 'sepay:104', orderId: w3 });
+    ok(r.status === 200 && r.body.status === 'over' && store.getOrder(w3).status === 'queued', 'gán tay khoản chưa khớp vào đơn → đủ tiền, đơn chạy (dư 20.000đ cần hoàn)');
+    ok((await call(D, '/api/ledger')).body.summary.bankIssues.n >= 2, 'mục "Cần làm" đếm các khoản cần xử lý');
+    ok((await call(D, '/api/orders')).body.orders.find((o) => o.id === w1).major === 'Công nghệ Thông tin · K24', 'đơn hiện ngành + khoá từ MSSV');
+    ok((await call(P, '/api/info')).body.majors.IELSIU === 'Logistics và Quản lý chuỗi Cung ứng', 'web khách nhận bảng ngành để hiện gợi ý');
 
     console.log('— Hộp đen');
     bb.error('order', 'Thử lỗi cho ITITIU24001 mật khẩu ' + PW, { password: PW, contact: '0900', token: 'abc' });

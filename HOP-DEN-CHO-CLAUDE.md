@@ -18,6 +18,10 @@
   - `edusoft.js` ghi `run.alreadySavedCodes`, `lockedGroupMismatches`, `loginFailed`, `outOfTimeExceeded`.
   - Khoá môn đã lưu nằm ở `lockViolations` / `guardBeforeSave` / `isLocked`.
 - `app/vietqr.js`: chuỗi EMVCo + CRC16.
+- `app/bankhook.js`: chuẩn hoá webhook SePay (`Authorization: Apikey`) / Casso (`Secure-Token`) / dạng chung (`X-IUH-Secret`), tìm mã đơn trong nội dung CK.
+  - `orchestrator.receiveBankPayment` ghi sổ, gắn đơn và đặt trạng thái giao dịch: matched / partial / over / late / unmatched. Chống trùng theo `txId`, lưu trong `data/bank-tx.json`.
+  - `assignBankTx` gán tay một giao dịch vào đơn, không ghi sổ lần nữa.
+- `app/mssv.js`: bảng tiền tố MSSV → ngành (nguồn `docs/ke-hoach/mssv-prefix-doi-chieu.md`). Không đoán tiền tố lạ.
 
 ## Đọc hộp đen
 `data/hop-den/xuat/hop-den-*.json` gồm:
@@ -39,6 +43,11 @@
 | "Edusoft báo sai thông tin đăng nhập" | Mật khẩu sai → khách nhập lại ở Tra cứu |
 | `qato` lỗi | `data.ext.survey.lastError`; `survey/survey.js` + `page_runner.js` |
 | Nhiều sự kiện security | Bị dò mã / bot → bật Turnstile, WAF, "Chỉ qua Cloudflare" |
+
+## Phân công trong nhóm (docs/ke-hoach)
+- Việc A (OCR) nằm ở PR #1. Khảo sát giữ chọn ngẫu nhiên mức 4–5 theo quyết định của Đức.
+- Việc B (CSDL SQLite + tài khoản) do Gemini làm (`app/db.js`). Khi sửa, đừng làm trùng phần này.
+- Gói G (tự xác nhận chuyển khoản) đã làm trong `bankhook.js`. Phần dữ liệu CTĐT K23–K26 và gợi ý môn vẫn chưa làm.
 
 ## Kiểm thử
 - `node tests/unit_app.js`: không cần Chrome.

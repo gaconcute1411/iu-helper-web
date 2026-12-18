@@ -189,8 +189,28 @@ CREATE INDEX idx_ledger_type ON ledger_entries(type);
 CREATE INDEX idx_ledger_ref  ON ledger_entries(ref);
 `;
 
+const BANK_TX_MAX = 5000;
+
+const MIGRATION_2_SQL = `
+CREATE TABLE bank_transactions (
+  tx_id      TEXT PRIMARY KEY,
+  provider   TEXT NOT NULL,
+  at         INTEGER NOT NULL,
+  amount     INTEGER NOT NULL,
+  content    TEXT,
+  order_id   TEXT,
+  status     TEXT NOT NULL,
+  note       TEXT,
+  created_at INTEGER NOT NULL,
+  handled_at INTEGER
+);
+CREATE INDEX idx_bank_tx_created_at ON bank_transactions(created_at);
+CREATE INDEX idx_bank_tx_status     ON bank_transactions(status);
+`;
+
 const MIGRATIONS = [
   { version: 1, sql: MIGRATION_1_SQL },
+  { version: 2, sql: MIGRATION_2_SQL },
 ];
 
 function toNullableInt(val) {
@@ -419,11 +439,13 @@ function migrateFromJson(db, dataDir) {
     payments: 0,
     invitesLinked: 0,
     ledger: 0,
+    bankTx: 0,
   };
 
   const invitesList = readJsonList(path.join(dataDir, 'invites.json'), 'invites');
   const ordersList = readJsonList(path.join(dataDir, 'orders.json'), 'orders');
   const ledgerList = readJsonList(path.join(dataDir, 'ledger.json'), 'entries');
+  const bankTxList = readJsonList(path.join(dataDir, 'bank-tx.json'), 'transactions');
 
   const insertInviteStmt = db.prepare(`
     INSERT OR IGNORE INTO invites (
@@ -457,6 +479,13 @@ function migrateFromJson(db, dataDir) {
     INSERT OR IGNORE INTO ledger_entries (
       id, at, type, amount, category, note, method, ref, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const insertBankTxStmt = db.prepare(`
+    INSERT OR IGNORE INTO bank_transactions (
+      tx_id, provider, at, amount, content,
+      order_id, status, note, created_at, handled_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   runInTransaction(db, () => {
@@ -551,6 +580,28 @@ function migrateFromJson(db, dataDir) {
         createdAt
       );
       counts.ledger += res.changes;
+    }
+
+    // Bước 5: bank-tx.json -> bank_transactions
+    for (const tx of bankTxList) {
+      if (!tx || !tx.txId) continue;
+      const at = toNullableInt(tx.at) ?? now;
+      const createdAt = toNullableInt(tx.createdAt) ?? at;
+      const amount = Number.isFinite(Number(tx.amount)) ? Math.trunc(Number(tx.amount)) : 0;
+
+      const res = insertBankTxStmt.run(
+        String(tx.txId),
+        tx.provider ? String(tx.provider) : 'Khác',
+        at,
+        amount,
+        tx.content == null ? '' : String(tx.content),
+        toNullableStr(tx.orderId),
+        tx.status ? String(tx.status) : 'unmatched',
+        tx.note == null ? '' : String(tx.note),
+        createdAt,
+        toNullableInt(tx.handledAt)
+      );
+      counts.bankTx += res.changes;
     }
   });
 
@@ -1039,6 +1090,113 @@ function deleteLedger(db, id) {
   return res.changes > 0;
 }
 
+// ============================================================
+// BANK TRANSACTIONS
+// ============================================================
+
+function rowToBankTx(row) {
+  if (!row) return null;
+  return {
+    txId: row.tx_id,
+    provider: row.provider,
+    at: row.at,
+    amount: row.amount,
+    content: row.content ?? '',
+    orderId: row.order_id ?? null,
+    status: row.status,
+    note: row.note ?? '',
+    createdAt: row.created_at,
+    handledAt: row.handled_at ?? null,
+  };
+}
+
+function hasBankTx(db, txId) {
+  const row = db
+    .prepare('SELECT 1 FROM bank_transactions WHERE tx_id = ?')
+    .get(String(txId));
+  return Boolean(row);
+}
+
+function insertBankTx(db, tx, maxRows = BANK_TX_MAX) {
+  const now = Date.now();
+  const at = toNullableInt(tx.at) ?? now;
+  const createdAt = toNullableInt(tx.createdAt) ?? now;
+  const amount = Number.isFinite(Number(tx.amount)) ? Math.trunc(Number(tx.amount)) : 0;
+  const txId = String(tx.txId);
+
+  return runInTransaction(db, () => {
+    db.prepare(`
+      INSERT INTO bank_transactions (
+        tx_id, provider, at, amount, content,
+        order_id, status, note, created_at, handled_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      txId,
+      tx.provider ? String(tx.provider) : 'Khác',
+      at,
+      amount,
+      tx.content == null ? '' : String(tx.content),
+      toNullableStr(tx.orderId),
+      String(tx.status),
+      tx.note == null ? '' : String(tx.note),
+      createdAt,
+      toNullableInt(tx.handledAt)
+    );
+
+    const limit = Number.isInteger(maxRows) && maxRows > 0 ? maxRows : BANK_TX_MAX;
+    const total = db.prepare('SELECT COUNT(*) AS c FROM bank_transactions').get().c;
+    if (total > limit) {
+      db.prepare(`
+        DELETE FROM bank_transactions
+        WHERE rowid IN (
+          SELECT rowid FROM bank_transactions
+          ORDER BY created_at ASC, rowid ASC
+          LIMIT ?
+        )
+      `).run(total - limit);
+    }
+
+    const row = db.prepare('SELECT * FROM bank_transactions WHERE tx_id = ?').get(txId);
+    return rowToBankTx(row);
+  });
+}
+
+function updateBankTx(db, txId, patch = {}) {
+  const key = String(txId);
+  const existingRow = db.prepare('SELECT * FROM bank_transactions WHERE tx_id = ?').get(key);
+  if (!existingRow) return null;
+  const existing = rowToBankTx(existingRow);
+
+  const nextStatus = patch.status !== undefined && patch.status !== null
+    ? String(patch.status)
+    : existing.status;
+  const nextNote = typeof patch.note === 'string'
+    ? patch.note
+    : existing.note;
+  const nextOrderId = patch.orderId !== undefined && patch.orderId !== null
+    ? toNullableStr(patch.orderId)
+    : existing.orderId;
+  const nextHandledAt = patch.handledAt !== undefined && patch.handledAt !== null
+    ? toNullableInt(patch.handledAt)
+    : existing.handledAt;
+
+  db.prepare(`
+    UPDATE bank_transactions
+    SET status = ?, note = ?, order_id = ?, handled_at = ?
+    WHERE tx_id = ?
+  `).run(nextStatus, nextNote, nextOrderId, nextHandledAt, key);
+
+  const updated = db.prepare('SELECT * FROM bank_transactions WHERE tx_id = ?').get(key);
+  return rowToBankTx(updated);
+}
+
+function listBankTx(db) {
+  return db
+    .prepare('SELECT * FROM bank_transactions ORDER BY created_at ASC, rowid ASC')
+    .all()
+    .map(rowToBankTx);
+}
+
 module.exports = {
   STATES,
   PAY,
@@ -1062,4 +1220,9 @@ module.exports = {
   insertLedger,
   listLedger,
   deleteLedger,
+  BANK_TX_MAX,
+  hasBankTx,
+  insertBankTx,
+  updateBankTx,
+  listBankTx,
 };
