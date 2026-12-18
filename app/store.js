@@ -108,38 +108,92 @@ function payFields(p) {
   if (p.paidAt !== undefined) out.paidAt = p.paidAt;
   return out;
 }
+const dbMod = require('./db');
 const LEDGER_TYPES = ['in', 'out'];
+
 class OrderStore {
-  #orders; #config; #invites; #catalog; #ledger; #bankTx; #recovered = [];
+  #db = null; #config; #catalog; #recovered = [];
   constructor(dataDir) { this.dataDir = path.resolve(dataDir); }
   #f(n) { return path.join(this.dataDir, n); }
   load() {
     fs.mkdirSync(path.join(this.dataDir, 'evidence'), { recursive: true });
     this.#config = validateConfig(read(this.#f('config.json'), {}));
     atomic(this.#f('config.json'), this.#config);
-    const orders = read(this.#f('orders.json'), []);
-    if (!Array.isArray(orders)) throw new Error('orders.json hỏng.');
-    for (const o of orders) {
-      if (o.payStatus === undefined) Object.assign(o, { price: 0, payStatus: 'unpaid', paidAmount: 0, payMethod: '', paidAt: null, payNote: '' });
-      if (!ID.test(o.id) || !STATES.includes(o.status)) throw new Error('orders.json hỏng.');
-      // Khởi động lại: mật khẩu trong RAM đã mất. Đơn đăng ký đang chờ/chạy → cần nhập lại mật khẩu; đơn khảo sát (không cần mật khẩu) chạy lại.
-      if (['queued', 'running', 'awaiting_review'].includes(o.status)) {
-        const t = Date.now();
-        if (o.kind === 'survey') Object.assign(o, { status: 'queued', slotId: null, updatedAt: t, logs: [...o.logs, 'App khởi động lại – đơn khảo sát được xếp chạy lại.'].slice(-100) });
-        else { Object.assign(o, { status: 'needs_attention', needPassword: true, errorReason: 'App vừa khởi động lại nên mật khẩu (chỉ giữ trong RAM) đã mất – cần nhập lại mật khẩu.', slotId: null, updatedAt: t, finishedAt: t }); this.#recovered.push(o.id); }
-      }
-    }
-    this.#orders = orders; atomic(this.#f('orders.json'), orders);
-    this.#invites = read(this.#f('invites.json'), []);
     this.#catalog = read(this.#f('catalog.json'), null);
-    this.#ledger = read(this.#f('ledger.json'), []);
-    if (!Array.isArray(this.#ledger)) throw new Error('ledger.json hỏng.');
-    this.#bankTx = read(this.#f('bank-tx.json'), []);
-    if (!Array.isArray(this.#bankTx)) throw new Error('bank-tx.json hỏng.');
+
+    if (this.#db) {
+      try { this.#db.close(); } catch (_) {}
+      this.#db = null;
+    }
+    this.#db = dbMod.openDb(this.dataDir);
+    this.#recovered = [];
+
+    const orderCount = this.#db.prepare('SELECT COUNT(*) AS c FROM orders').get().c;
+    const hasOrdersJson = fs.existsSync(this.#f('orders.json'));
+    const hasInvitesJson = fs.existsSync(this.#f('invites.json'));
+    const hasLedgerJson = fs.existsSync(this.#f('ledger.json'));
+    const hasBankTxJson = fs.existsSync(this.#f('bank-tx.json'));
+
+    if (orderCount === 0 && (hasOrdersJson || hasInvitesJson || hasLedgerJson || hasBankTxJson)) {
+      if (hasOrdersJson) {
+        const legacyOrders = read(this.#f('orders.json'), []);
+        if (!Array.isArray(legacyOrders)) throw new Error('orders.json hỏng.');
+        for (const o of legacyOrders) {
+          if (!o || !ID.test(o.id) || !STATES.includes(o.status)) throw new Error('orders.json hỏng.');
+        }
+      }
+      if (hasLedgerJson) {
+        const legacyLedger = read(this.#f('ledger.json'), []);
+        if (!Array.isArray(legacyLedger)) throw new Error('ledger.json hỏng.');
+      }
+      if (hasBankTxJson) {
+        const legacyBankTx = read(this.#f('bank-tx.json'), []);
+        if (!Array.isArray(legacyBankTx)) throw new Error('bank-tx.json hỏng.');
+      }
+      dbMod.migrateFromJson(this.#db, this.dataDir);
+    }
+
+    const orders = dbMod.listOrders(this.#db);
+    for (const o of orders) {
+      if (!ID.test(o.id) || !STATES.includes(o.status)) throw new Error('orders.json hỏng.');
+    }
+
+    dbMod.runInTransaction(this.#db, () => {
+      for (const o of orders) {
+        // Khởi động lại: mật khẩu trong RAM đã mất. Đơn đăng ký đang chờ/chạy → cần nhập lại mật khẩu; đơn khảo sát (không cần mật khẩu) chạy lại.
+        if (['queued', 'running', 'awaiting_review'].includes(o.status)) {
+          const t = Date.now();
+          if (o.kind === 'survey') {
+            dbMod.updateOrder(this.#db, o.id, {
+              status: 'queued',
+              slotId: null,
+              updatedAt: t,
+              logs: [...(o.logs || []), 'App khởi động lại – đơn khảo sát được xếp chạy lại.'].slice(-100),
+            });
+          } else {
+            dbMod.updateOrder(this.#db, o.id, {
+              status: 'needs_attention',
+              needPassword: true,
+              errorReason: 'App vừa khởi động lại nên mật khẩu (chỉ giữ trong RAM) đã mất – cần nhập lại mật khẩu.',
+              slotId: null,
+              updatedAt: t,
+              finishedAt: t,
+            });
+            this.#recovered.push(o.id);
+          }
+        }
+      }
+    });
+
     return this;
   }
+  close() {
+    if (this.#db) {
+      try { this.#db.close(); } catch (_) {}
+      this.#db = null;
+    }
+  }
   consumeRecovered() { const r = this.#recovered.map((id) => this.getOrder(id)).filter(Boolean); this.#recovered = []; return r; }
-  #commit() { atomic(this.#f('orders.json'), this.#orders); }
   // ---- cấu hình
   getConfig() { return structuredClone(this.#config); }
   updateConfig(patch) { this.#config = validateConfig({ ...this.#config, ...patch }); atomic(this.#f('config.json'), this.#config); return this.getConfig(); }
@@ -147,91 +201,117 @@ class OrderStore {
   createOrder(input, { source = 'manual', invite = '', lookupToken = '', pay = null, startStatus = 'queued' } = {}) {
     const base = normalizeOrder(input), now = Date.now();
     const d = new Date(now), date = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    let id; do { id = `ORD-${date}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`; } while (this.#orders.some((o) => o.id === id));
-    const order = { id, ...base, source: source === 'web' ? 'web' : 'manual', invite, lookupHash: lookupToken ? sha(lookupToken) : '',
+    let id; do { id = `ORD-${date}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`; } while (dbMod.getOrder(this.#db, id));
+    const order = {
+      id, ...base, source: source === 'web' ? 'web' : 'manual', invite, lookupHash: lookupToken ? sha(lookupToken) : '',
       attempt: 1, status: 'queued', slotId: null, needPassword: false, savedCourses: [], missingCourses: [], surveyResult: [], errorReason: '', resolveNote: '',
       evidenceFile: '', logs: [`Tạo đơn (${source === 'web' ? 'web' : 'bảng điều khiển'}).`], createdAt: now, updatedAt: now, finishedAt: null,
-      price: 0, payStatus: 'unpaid', paidAmount: 0, payMethod: '', paidAt: null, payNote: '' };
+      price: 0, payStatus: 'unpaid', paidAmount: 0, payMethod: '', paidAt: null, payNote: '',
+    };
     if (pay) Object.assign(order, payFields(pay));
     if (startStatus === 'awaiting_payment') order.status = 'awaiting_payment';
-    this.#orders.push(order); this.#commit();
-    return structuredClone(order);
+    return structuredClone(dbMod.insertOrder(this.#db, order));
   }
-  getOrder(id) { return structuredClone(this.#orders.find((o) => o.id === id) || null); }
+  getOrder(id) { return structuredClone(dbMod.getOrder(this.#db, id)); }
   checkLookup(id, token) {
-    const o = this.#orders.find((x) => x.id === id);
+    const o = dbMod.getOrder(this.#db, id);
     if (!o || !o.lookupHash || typeof token !== 'string' || token.length < 20) return null;
     const a = Buffer.from(o.lookupHash, 'hex'), b = Buffer.from(sha(token), 'hex');
     return a.length === b.length && crypto.timingSafeEqual(a, b) ? structuredClone(o) : null;
   }
   listOrders(filter = {}) {
     if (typeof filter === 'string') filter = { status: filter };
-    return structuredClone(this.#orders.filter((o) => Object.entries(filter).every(([k, v]) => o[k] === v)));
+    return structuredClone(dbMod.listOrders(this.#db, filter));
   }
-  activeFor(studentCode, kind) { return this.#orders.some((o) => o.studentCode === studentCode && o.kind === kind && !TERMINAL.has(o.status) && o.status !== 'needs_attention'); }
+  activeFor(studentCode, kind) {
+    return dbMod.listOrders(this.#db, { studentCode, kind })
+      .some((o) => !TERMINAL.has(o.status) && o.status !== 'needs_attention');
+  }
   updateOrder(id, patch) {
-    const i = this.#orders.findIndex((o) => o.id === id); if (i < 0) throw new Error('Không tìm thấy đơn.');
-    const o = { ...this.#orders[i], ...patch, ...payFields(patch), updatedAt: Date.now() };
+    const existing = dbMod.getOrder(this.#db, id);
+    if (!existing) throw new Error('Không tìm thấy đơn.');
+    const o = { ...existing, ...patch, ...payFields(patch), updatedAt: Date.now() };
     if (patch.logs) o.logs = patch.logs.map((l) => String(l).slice(0, 400)).slice(-100);
     if (!STATES.includes(o.status)) throw new Error('Trạng thái không hợp lệ.');
     if (patch.rawPlanText !== undefined || patch.studentCode !== undefined || patch.requireClass !== undefined) {
       Object.assign(o, normalizeOrder({ ...o, ...patch }));
     }
-    this.#orders[i] = o; this.#commit(); return structuredClone(o);
+    return structuredClone(dbMod.updateOrder(this.#db, id, o));
   }
   evidencePath(id, attempt) { if (!ID.test(id)) bad(); return path.join(this.dataDir, 'evidence', `${id}-${attempt}.png`); }
-  // ---- mã đơn (khách trả tiền xong bạn mới đưa mã → web công khai không bị người lạ dùng để thử mật khẩu)
-  listInvites() { return structuredClone(this.#invites); }
+  // ---- mã đơn
+  listInvites() { return structuredClone(dbMod.listInvites(this.#db)); }
   createInvites(n, kind, note, { price = 0, paid = false, method = '' } = {}) {
     n = Math.min(50, Math.max(1, Number(n) || 1)); kind = ['register', 'survey', 'any'].includes(kind) ? kind : 'any'; note = str(note, 80, { name: 'Ghi chú' });
     price = Number(price) || 0; if (!Number.isSafeInteger(price) || price < 0 || price > 50000000) bad('Số tiền không hợp lệ.'); method = str(method, 30, { name: 'Hình thức' });
     const out = [];
-    for (let i = 0; i < n; i++) {
-      const code = 'IU-' + crypto.randomBytes(5).toString('base64url').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6).padEnd(6, 'X') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
-      const inv = { code, kind, note, price, paid: !!paid, method, createdAt: Date.now(), usedAt: null, orderId: null };
-      this.#invites.push(inv); out.push(inv);
-      if (paid && price) this.addLedger({ type: 'in', amount: price, category: 'Bán mã đơn', note: `Mã ${code}${note ? ' · ' + note : ''}`, method, ref: code });
-    }
-    atomic(this.#f('invites.json'), this.#invites); return structuredClone(out);
+    dbMod.runInTransaction(this.#db, () => {
+      for (let i = 0; i < n; i++) {
+        const code = 'IU-' + crypto.randomBytes(5).toString('base64url').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6).padEnd(6, 'X') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+        const inv = { code, kind, note, price, paid: !!paid, method, createdAt: Date.now(), usedAt: null, orderId: null };
+        const [saved] = dbMod.insertInvites(this.#db, inv);
+        out.push(saved);
+        if (paid && price) this.addLedger({ type: 'in', amount: price, category: 'Bán mã đơn', note: `Mã ${code}${note ? ' · ' + note : ''}`, method, ref: code });
+      }
+    });
+    return structuredClone(out);
   }
-  getInvite(code) { return structuredClone(this.#invites.find((x) => x.code === String(code || '').trim().toUpperCase()) || null); }
+  getInvite(code) { return structuredClone(dbMod.getInvite(this.#db, String(code || '').trim().toUpperCase())); }
   checkInvite(code, kind) {
-    const inv = this.#invites.find((x) => x.code === String(code || '').trim().toUpperCase());
+    const inv = dbMod.getInvite(this.#db, String(code || '').trim().toUpperCase());
     return !!inv && !inv.usedAt && (inv.kind === 'any' || inv.kind === kind);
   }
   useInvite(code, orderId) {
-    const inv = this.#invites.find((x) => x.code === String(code || '').trim().toUpperCase());
-    if (!inv || inv.usedAt) return false;
-    inv.usedAt = Date.now(); inv.orderId = orderId; atomic(this.#f('invites.json'), this.#invites); return true;
+    const norm = String(code || '').trim().toUpperCase();
+    return Boolean(dbMod.markInviteUsed(this.#db, norm, orderId, Date.now()));
   }
-  deleteInvite(code) { const n = this.#invites.length; this.#invites = this.#invites.filter((x) => x.code !== code || x.usedAt); atomic(this.#f('invites.json'), this.#invites); return n !== this.#invites.length; }
-  // ---- sổ thu chi (VND). Tự ghi khi thu tiền đơn / bán mã đơn / hoàn tiền; bạn thêm khoản chi (tên miền, điện, …) bằng tay.
-  listLedger() { return structuredClone(this.#ledger); }
+  deleteInvite(code) {
+    const inv = dbMod.getInvite(this.#db, code);
+    if (!inv || inv.usedAt) return false;
+    return dbMod.deleteInvite(this.#db, code);
+  }
+  // ---- sổ thu chi (VND)
+  listLedger() { return structuredClone(dbMod.listLedger(this.#db)); }
   addLedger(e) {
     if (!LEDGER_TYPES.includes(e.type)) bad('Loại thu/chi không hợp lệ.');
     const amount = Number(e.amount); if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 500000000) bad('Số tiền không hợp lệ.');
     const at = e.at == null ? Date.now() : Number(e.at); if (!Number.isSafeInteger(at) || at < 0) bad('Ngày không hợp lệ.');
-    const entry = { id: 'L' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase(), at, type: e.type, amount,
+    const entry = {
+      id: 'L' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase(), at, type: e.type, amount,
       category: str(e.category || (e.type === 'in' ? 'Thu khác' : 'Chi khác'), 40, { name: 'Hạng mục' }), note: str(e.note, 160, { name: 'Ghi chú' }),
-      method: str(e.method, 30, { name: 'Hình thức' }), ref: str(e.ref, 30, { name: 'Tham chiếu' }), createdAt: Date.now() };
-    this.#ledger.push(entry); atomic(this.#f('ledger.json'), this.#ledger); return structuredClone(entry);
+      method: str(e.method, 30, { name: 'Hình thức' }), ref: str(e.ref, 30, { name: 'Tham chiếu' }), createdAt: Date.now(),
+    };
+    return structuredClone(dbMod.insertLedger(this.#db, entry));
   }
-  deleteLedger(id) { const n = this.#ledger.length; this.#ledger = this.#ledger.filter((x) => x.id !== id); atomic(this.#f('ledger.json'), this.#ledger); return n !== this.#ledger.length; }
+  deleteLedger(id) { return dbMod.deleteLedger(this.#db, id); }
   // ---- giao dịch ngân hàng nhận qua webhook (SePay/Casso). Mỗi giao dịch ghi 1 lần theo mã giao dịch (chống gửi trùng).
-  hasBankTx(txId) { return this.#bankTx.some((t) => t.txId === txId); }
+  hasBankTx(txId) { return dbMod.hasBankTx(this.#db, txId); }
   addBankTx(t) {
-    const tx = { txId: str(t.txId, 80, { name: 'Mã GD' }), provider: str(t.provider, 20, { name: 'Nguồn' }), at: Number(t.at) || Date.now(), amount: Number(t.amount) || 0,
-      content: str(t.content, 300, { name: 'Nội dung' }), orderId: t.orderId || null, status: t.status, note: str(t.note, 200, { name: 'Ghi chú' }), createdAt: Date.now(), handledAt: null };
-    this.#bankTx.push(tx); if (this.#bankTx.length > 5000) this.#bankTx.splice(0, this.#bankTx.length - 5000);
-    atomic(this.#f('bank-tx.json'), this.#bankTx); return structuredClone(tx);
+    const tx = {
+      txId: str(t.txId, 80, { name: 'Mã GD' }),
+      provider: str(t.provider, 20, { name: 'Nguồn' }),
+      at: Number(t.at) || Date.now(),
+      amount: Number(t.amount) || 0,
+      content: str(t.content, 300, { name: 'Nội dung' }),
+      orderId: t.orderId || null,
+      status: t.status,
+      note: str(t.note, 200, { name: 'Ghi chú' }),
+      createdAt: Date.now(),
+      handledAt: null,
+    };
+    return structuredClone(dbMod.insertBankTx(this.#db, tx));
   }
-  updateBankTx(txId, patch) {
-    const t = this.#bankTx.find((x) => x.txId === txId); if (!t) return null;
-    Object.assign(t, { status: patch.status ?? t.status, note: patch.note !== undefined ? str(patch.note, 200, { name: 'Ghi chú' }) : t.note, orderId: patch.orderId ?? t.orderId, handledAt: patch.handledAt ?? t.handledAt });
-    atomic(this.#f('bank-tx.json'), this.#bankTx); return structuredClone(t);
+  updateBankTx(txId, patch = {}) {
+    const nextPatch = {
+      status: patch.status,
+      orderId: patch.orderId,
+      handledAt: patch.handledAt,
+      note: patch.note !== undefined ? str(patch.note, 200, { name: 'Ghi chú' }) : undefined,
+    };
+    return structuredClone(dbMod.updateBankTx(this.#db, txId, nextPatch));
   }
-  listBankTx() { return structuredClone(this.#bankTx); }
-  // ---- danh sách lớp cho web xếp lịch (bạn dán bảng lớp Edusoft mỗi kỳ)
+  listBankTx() { return structuredClone(dbMod.listBankTx(this.#db)); }
+  // ---- danh sách lớp
   getCatalog() { return structuredClone(this.#catalog); }
   setCatalog(label, pool) { this.#catalog = { label: str(label, 60, { name: 'Tên học kỳ' }), updatedAt: Date.now(), pool }; atomic(this.#f('catalog.json'), this.#catalog); return this.getCatalog(); }
 }

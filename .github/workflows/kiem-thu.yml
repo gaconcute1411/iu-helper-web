@@ -14,4 +14,4 @@ jobs:
       - name: Kiem tra cu phap
         run: for f in app/*.js app/web/web.js app/public/app.js extension/*.js tests/*.js; do node --check "$f"; done
       - name: Kiem thu khong can Chrome
-        run: node tests/unit_app.js
+        run: node tests/unit_app.js && node tests/unit_db.js

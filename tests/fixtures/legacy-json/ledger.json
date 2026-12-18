@@ -1,0 +1,46 @@
+[
+ {
+  "id": "LMXSOAGSI93FC",
+  "at": 1797579279234,
+  "type": "in",
+  "amount": 10000,
+  "category": "Bán mã đơn",
+  "note": "Mã IU-XYRR4U-9A13 · a",
+  "method": "",
+  "ref": "IU-XYRR4U-9A13",
+  "createdAt": 1797579279235
+ },
+ {
+  "id": "LMXSOAGSJA8CC",
+  "at": 1797579279235,
+  "type": "in",
+  "amount": 10000,
+  "category": "Bán mã đơn",
+  "note": "Mã IU-POSNC6-4910 · a",
+  "method": "",
+  "ref": "IU-POSNC6-4910",
+  "createdAt": 1797579279235
+ },
+ {
+  "id": "LMXSOAGSK4BDD",
+  "at": 1797579279236,
+  "type": "in",
+  "amount": 10000,
+  "category": "Bán mã đơn",
+  "note": "Mã IU-MAEIUZ-8F06 · a",
+  "method": "",
+  "ref": "IU-MAEIUZ-8F06",
+  "createdAt": 1797579279236
+ },
+ {
+  "id": "LMXSOAGSRABBD",
+  "at": 1797579279243,
+  "type": "out",
+  "amount": 5000,
+  "category": "Chi khác",
+  "note": "x",
+  "method": "",
+  "ref": "",
+  "createdAt": 1797579279243
+ }
+]
