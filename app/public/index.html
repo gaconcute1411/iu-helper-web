@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IU Helper – Bảng điều khiển 5 slot</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <img class="logo" src="/logo.png" alt="">
+  <div class="brand"><div class="name">IU Helper · Bảng điều khiển</div><div class="by">5 slot Chrome · chỉ mở trên máy này</div></div>
+  <div class="stats" id="stats"></div>
+  <button class="ico" id="theme" title="Đổi sáng/tối">☾</button>
+</header>
+<nav class="tabs">
+  <button class="tab on" data-tab="run">▶ Chạy</button>
+  <button class="tab" data-tab="money">💰 Dòng tiền</button>
+  <button class="tab" data-tab="new">＋ Đơn tay</button>
+  <button class="tab" data-tab="inv">🎟 Mã đơn</button>
+  <button class="tab" data-tab="sec">🛡 Bảo vệ <b class="badge" id="secBadge" hidden></b></button>
+  <button class="tab" data-tab="bb">🧰 Hộp đen <b class="badge red" id="bbBadge" hidden></b></button>
+  <button class="tab" data-tab="cat">🗓 Lớp</button>
+  <button class="tab" data-tab="cfg">⚙ Cài đặt</button>
+</nav>
+
+<section class="pane on" id="pane-run">
+  <div class="row">
+    <button class="btn pri" id="startAll">▶ Mở 5 slot Chrome</button>
+    <button class="btn ghost" id="stopAll">Tắt các slot</button>
+    <button class="btn ghost" id="pause">Tạm dừng hàng đợi</button>
+    <span class="muted sm" id="pauseInfo"></span>
+  </div>
+  <div class="slots" id="slots"></div>
+  <div class="otabs" id="otabs">
+    <button class="on" data-f="active">Đang chờ / chạy</button>
+    <button data-f="awaiting_payment">Chờ thanh toán</button>
+    <button data-f="needs_attention">Cần xử lý</button>
+    <button data-f="done">Hoàn tất</button>
+    <button data-f="all">Tất cả</button>
+  </div>
+  <input id="oSearch" class="osearch" placeholder="🔍 Lọc theo mã đơn, MSSV, môn…" autocomplete="off">
+  <div id="orders" class="orders"></div>
+</section>
+
+<section class="pane" id="pane-money">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card"><div class="h2">Thu – chi 14 ngày</div><div id="chartDays" class="chart"></div><div class="h2" style="margin-top:12px">6 tháng gần nhất</div><div id="tblMonths"></div></div>
+    <div class="card"><div class="h2">Cần làm</div><div id="todo"></div><div class="h2" style="margin-top:12px">Theo hạng mục (tháng này)</div><div id="cats"></div></div>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <form class="card" id="ledForm" autocomplete="off">
+      <div class="h2">＋ Ghi khoản thu / chi</div>
+      <div class="f2"><label>Loại<select id="lType"><option value="out">Chi</option><option value="in">Thu</option></select></label><label>Số tiền (đ)<input id="lAmt" type="number" min="1" step="1000" required></label></div>
+      <div class="f2"><label>Hạng mục<input id="lCat" maxlength="40" list="catList2" placeholder="Tên miền, Điện, Cộng tác viên…"></label><label>Ngày<input id="lAt" type="date"></label></div>
+      <datalist id="catList2"><option>Tên miền / Cloudflare</option><option>Điện – Internet</option><option>Cộng tác viên</option><option>Quảng cáo</option><option>Hoàn tiền</option><option>Đăng ký học phần</option><option>Khảo sát hộ</option></datalist>
+      <div class="f2"><label>Hình thức<input id="lMethod" maxlength="30" placeholder="Chuyển khoản / Tiền mặt / MoMo"></label><label>Ghi chú<input id="lNote" maxlength="160"></label></div>
+      <button class="btn pri wide" type="submit">Ghi sổ</button><div class="msg" id="lMsg"></div>
+    </form>
+    <div class="card"><div class="row"><div class="h2">Sổ thu chi</div><span class="sp"></span><a class="btn ghost sm" href="/api/ledger.csv" download>⬇ Xuất CSV (Excel)</a></div><div id="ledger" class="ledger"></div></div>
+  </div>
+</section>
+
+<section class="pane" id="pane-new">
+  <div class="grid2">
+    <form class="card" id="newReg" autocomplete="off">
+      <div class="h2">📝 Đơn đăng ký (nhập tay)</div>
+      <div class="f2"><label>MSSV<input id="nSid" required maxlength="20"></label>
+        <label>Mật khẩu Edusoft<input id="nPass" type="password" maxlength="128" autocomplete="new-password"></label></div>
+      <label>Nhập lại mật khẩu<input id="nPass2" type="password" maxlength="128" autocomplete="new-password"></label>
+      <div class="f2"><label>Giá (đ)<input id="nPrice" type="number" min="0" step="1000" value="0"></label><label class="chk" style="margin-top:22px"><input type="checkbox" id="nPaid"> Đã thu tiền (ghi sổ luôn)</label></div>
+      <div class="f2"><label>Giờ mở cổng (để trống = chạy ngay)<input id="nAt" type="datetime-local" step="1"></label>
+        <label>Lưu<select id="nMode"><option value="auto">Tự bấm Lưu</option><option value="review">Dừng chờ tôi duyệt</option></select></label></div>
+      <label>Chỉ lớp có mã chứa<input id="nReq" maxlength="20"></label>
+      <label>Liên hệ<input id="nContact" maxlength="80"></label>
+      <label>Danh sách môn<textarea id="nPlan" rows="8" spellcheck="false" required placeholder="IS103IU: 01 Sáu 1 | 02 Năm 4"></textarea></label>
+      <div class="hint" id="nPrev"></div>
+      <button class="btn pri wide" type="submit">Thêm vào hàng đợi</button>
+      <div class="msg" id="nMsg"></div>
+      <div class="hint">Mật khẩu chỉ giữ trong RAM của app, xoá khi đơn xong. Tắt app → đơn chưa chạy phải nhập lại.</div>
+    </form>
+    <form class="card" id="newSvy" autocomplete="off">
+      <div class="h2">⭐ Đơn khảo sát (nhập tay)</div>
+      <label>MSSV (mỗi dòng một mã – mỗi mã thành một đơn)<textarea id="vSids" rows="4" required spellcheck="false"></textarea></label>
+      <label class="chk"><input type="checkbox" id="vCourse" checked> Đánh giá môn học</label>
+      <label class="chk"><input type="checkbox" id="vService"> Chất lượng dịch vụ</label>
+      <label class="chk"><input type="checkbox" id="vFirst"> Sinh viên năm nhất</label>
+      <div class="f2"><label>Năm học<input id="vYear" maxlength="9" placeholder="2026-2027"></label><label>Học kỳ<select id="vSem"><option>1</option><option>2</option><option>3</option></select></label></div>
+      <div class="f2"><label>Giá mỗi MSSV (đ)<input id="vPrice" type="number" min="0" step="1000" value="0"></label><label class="chk" style="margin-top:22px"><input type="checkbox" id="vPaid"> Đã thu tiền</label></div>
+      <button class="btn pri wide" type="submit">Thêm vào hàng đợi</button>
+      <div class="msg" id="vMsg"></div>
+    </form>
+  </div>
+</section>
+
+<section class="pane" id="pane-inv">
+  <div class="grid2">
+    <form class="card" id="invForm">
+      <div class="h2">🎟 Tạo mã đơn</div>
+      <div class="hint">Khách trả tiền xong bạn gửi một mã. Mỗi mã dùng được một lần. Web công khai chỉ nhận đơn có mã đúng – người lạ không dùng máy bạn để thử mật khẩu được.</div>
+      <div class="f2"><label>Số mã<input id="iN" type="number" min="1" max="50" value="1"></label>
+        <label>Dùng cho<select id="iKind"><option value="register">Đăng ký học phần</option><option value="survey">Khảo sát hộ</option><option value="any">Cả hai</option></select></label></div>
+      <label>Ghi chú (tên khách…)<input id="iNote" maxlength="80"></label>
+      <div class="f2"><label>Giá mỗi mã (đ)<input id="iPrice" type="number" min="0" step="1000" value="0"></label><label>Hình thức<input id="iMethod" maxlength="30" placeholder="Chuyển khoản"></label></div>
+      <label class="chk"><input type="checkbox" id="iPaid" checked> Khách đã trả tiền (ghi vào sổ thu)</label>
+      <button class="btn pri wide" type="submit">Tạo mã</button>
+      <div id="iNew"></div>
+    </form>
+    <div class="card"><div class="h2">Danh sách mã</div><div id="invList"></div></div>
+  </div>
+</section>
+
+<section class="pane" id="pane-sec">
+  <div class="grid2">
+    <div class="card">
+      <div class="h2">🛡 IP đang bị chặn</div>
+      <div id="bans"></div>
+      <form class="row" id="banForm" style="margin-top:10px"><input id="banIp" placeholder="IP muốn chặn tay" maxlength="45" style="flex:1"><input id="banMin" type="number" value="1440" min="1" style="width:110px" title="phút"><button class="btn ghost" type="submit">Chặn</button></form>
+      <div class="h2" style="margin-top:14px">Thống kê chặn (từ lúc mở app)</div><div id="secStats" class="hint"></div>
+      <div class="h2" style="margin-top:14px">Các lớp bảo vệ đang bật</div>
+      <ul class="guide" id="layers"></ul>
+    </div>
+    <div class="card"><div class="h2">Sự kiện bảo vệ gần đây</div><div id="secEvents" class="events"></div></div>
+  </div>
+</section>
+
+<section class="pane" id="pane-bb">
+  <div class="card hero-bb">
+    <img src="/cua-iu.png" alt="" width="72" height="72">
+    <div><div class="h2">🧰 Hộp đen – gửi Claude là biết lỗi ở đâu</div>
+      <div class="hint">App tự ghi mọi lỗi, đơn hỏng, slot sập, sự kiện bảo vệ vào <code id="bbDir">data\hop-den</code> (đã che mật khẩu, token, liên hệ, số tài khoản, một phần MSSV). Khi có lỗi: bấm <b>Xuất hộp đen</b> rồi gửi file cho Claude, hoặc bấm <b>Chép tin nhắn cho Claude</b> và dán vào chat.</div>
+      <div class="row" style="margin-top:8px"><button class="btn pri" id="bbExport">📦 Xuất hộp đen</button><button class="btn ghost" id="bbCopy">💬 Chép tin nhắn cho Claude</button><button class="btn ghost" id="bbSeen">Đánh dấu đã xem</button><span class="msg" id="bbMsg"></span></div></div>
+  </div>
+  <div class="otabs" id="bbTabs"><button class="on" data-l="">Tất cả</button><button data-l="error">Lỗi</button><button data-l="warn">Cảnh báo</button><button data-l="security">Bảo vệ</button><button data-l="info">Thông tin</button></div>
+  <div id="bbEvents" class="events card" style="margin-top:8px"></div>
+</section>
+
+<section class="pane" id="pane-cat">
+  <form class="card" id="catForm">
+    <div class="h2">🗓 Danh sách lớp cho web xếp lịch</div>
+    <div class="hint" id="catNow"></div>
+    <label>Tên học kỳ<input id="cLabel" maxlength="60" placeholder="HK2 2026–2027"></label>
+    <label>Dán bảng lớp từ Edusoft (trang Đăng ký môn học → lọc môn → bôi đen các dòng lớp → Ctrl+C). Dán nhiều môn liên tiếp được.<textarea id="cTable" rows="12" spellcheck="false"></textarea></label>
+    <label class="chk"><input type="checkbox" id="cMerge" checked> Gộp vào danh sách hiện có (bỏ tick = thay mới hoàn toàn)</label>
+    <button class="btn pri wide" type="submit">Cập nhật danh sách lớp</button>
+    <div class="msg" id="cMsg"></div>
+  </form>
+</section>
+
+<section class="pane" id="pane-cfg">
+  <div class="grid2">
+    <form class="card" id="cfgForm">
+      <div class="h2">⚙ Cài đặt</div>
+      <label class="chk"><input type="checkbox" id="fOpen"> Web khách đang nhận đơn</label>
+      <label>Thông báo trên web khách<input id="fNote" maxlength="400"></label>
+      <div class="f2"><label>Năm học khảo sát mặc định<input id="fYear" maxlength="9" placeholder="2026-2027"></label><label>Học kỳ<select id="fSem"><option>1</option><option>2</option><option>3</option></select></label></div>
+      <div class="f2"><label>Giãn cách giữa 2 slot (ms)<input id="fStagger" type="number" min="0"></label><label>Giao đơn trước giờ mở cổng (phút)<input id="fPre" type="number" min="1" max="30"></label></div>
+      <div class="f2"><label>Hết giờ đơn đăng ký (phút)<input id="fTo" type="number" min="1"></label><label>Hết giờ đơn khảo sát (phút)<input id="fSto" type="number" min="1"></label></div>
+      <label>Số đơn tối đa / giờ / IP<input id="fRate" type="number" min="1"></label>
+      <label class="chk"><input type="checkbox" id="fHold"> Đơn lỗi thì giữ cửa sổ Chrome để tôi xem</label>
+      <label class="chk"><input type="checkbox" id="fRestart"> Slot Chrome sập thì tự mở lại (tối đa 3 lần / 10 phút)</label>
+      <div class="h2 sep">💰 Giá & thanh toán VietQR</div>
+      <div class="f2"><label>Giá đơn đăng ký (đ)<input id="fPriceReg" type="number" min="0" step="1000"></label><label>Giá khảo sát / MSSV (đ)<input id="fPriceSvy" type="number" min="0" step="1000"></label></div>
+      <div class="f2"><label>Ngân hàng<select id="fBank"><option value="">— chưa chọn (khách phải có mã đơn) —</option></select></label><label>Số tài khoản<input id="fAcc" maxlength="19" autocomplete="off"></label></div>
+      <div class="f2"><label>Chủ tài khoản (KHÔNG DẤU)<input id="fHolder" maxlength="60"></label><label>Hết hạn thanh toán (phút)<input id="fPayExp" type="number" min="10"></label></div>
+      <label>Giữ mật khẩu đơn lỗi để chạy lại (phút, 0 = xoá ngay)<input id="fKeepPw" type="number" min="0" max="720"></label>
+      <div class="h2 sep">🛡 Bảo vệ chống spam / bot</div>
+      <div class="f2"><label>Cloudflare Turnstile – Site key<input id="fTsKey" maxlength="200" autocomplete="off"></label><label>Turnstile – Secret key<input id="fTsSecret" type="password" maxlength="200" autocomplete="new-password" placeholder="để trống = giữ nguyên"></label></div>
+      <label class="chk"><input type="checkbox" id="fTsClear"> Xoá Turnstile secret đã lưu</label>
+      <div class="f2"><label>Tự chặn IP sau số lần đáng ngờ (15 phút)<input id="fBanN" type="number" min="3"></label><label>Thời gian chặn (phút)<input id="fBanMin" type="number" min="1"></label></div>
+      <label class="chk"><input type="checkbox" id="fReqCf"> Chỉ nhận truy cập đi qua Cloudflare (bật khi đã có tunnel)</label>
+      <button class="btn pri wide" type="submit">Lưu cài đặt</button>
+      <div class="msg" id="fMsg"></div>
+    </form>
+    <div class="card">
+      <div class="h2">🌐 Đưa web khách lên Internet</div>
+      <ol class="guide">
+        <li>Cài <b>cloudflared</b> (Cloudflare Tunnel) trên máy này.</li>
+        <li>Chạy <code>cloudflared tunnel --url http://127.0.0.1:48300</code> để có link HTTPS tạm thời, hoặc tạo tunnel có tên miền riêng trỏ vào <code>http://127.0.0.1:48300</code>.</li>
+        <li><b>Chỉ</b> trỏ tunnel vào cổng 48300. Không bao giờ đưa cổng 48200 (bảng điều khiển) ra ngoài.</li>
+        <li>Gửi link cho khách. Đã cài ngân hàng → khách quét VietQR sau khi gửi đơn, bạn bấm <b>Đã nhận tiền</b> là đơn chạy. Chưa cài → khách cần mã đơn.</li>
+      </ol>
+      <div class="h2 sep">🛡 Bật bảo vệ trên Cloudflare (miễn phí)</div>
+      <ol class="guide">
+        <li><b>Turnstile</b>: Cloudflare → Turnstile → Add widget → tên miền của bạn → chép Site key + Secret key vào ô bên trái.</li>
+        <li><b>Security → Bots</b>: bật <i>Bot Fight Mode</i>.</li>
+        <li><b>Security → WAF → Rate limiting rules</b>: đường dẫn chứa <code>/api/</code>, 30 yêu cầu / 1 phút / IP → Block 10 phút.</li>
+        <li><b>Security → Settings</b>: Security Level = Medium; bị tấn công thì bật <i>I'm Under Attack</i>.</li>
+        <li><b>SSL/TLS</b>: Always Use HTTPS + HSTS. Có tunnel rồi thì tick “Chỉ nhận truy cập đi qua Cloudflare”.</li>
+      </ol>
+      <div class="hint">Mật khẩu khách đi qua HTTPS của Cloudflare tới máy bạn, chỉ nằm trong RAM của app và bị xoá khi đơn xong. Chrome của các slot đã tắt lưu mật khẩu; cookie Edusoft/qato bị xoá trước và sau mỗi đơn.</div>
+    </div>
+  </div>
+</section>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
