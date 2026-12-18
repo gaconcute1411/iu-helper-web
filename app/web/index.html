@@ -188,9 +188,13 @@
         <label class="kind"><input type="checkbox" id="skFirst"><span>🎓 Sinh viên năm nhất <em id="skFirstHint"></em></span></label>
       </div>
       <div class="f2" id="sCourseBox"><label>Năm học<input id="sYear" maxlength="9" placeholder="2026-2027"></label><label>Học kỳ<select id="sSem"><option>1</option><option>2</option><option>3</option></select></label></div>
+      <div class="f2"><label>Mức đánh giá của bạn<select id="sRating" required><option value="">Chọn 1–5</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+        <label>Mức đồng ý của bạn<select id="sAgreement" required><option value="">Chọn mức đồng ý</option><option value="1">1 – Hoàn toàn không đồng ý</option><option value="2">2 – Không đồng ý</option><option value="3">3 – Trung lập</option><option value="4">4 – Đồng ý</option><option value="5">5 – Hoàn toàn đồng ý</option></select></label></div>
+      <label>Mức riêng theo môn (không bắt buộc, mỗi dòng một mã = mức)<textarea id="sByCourse" rows="3" maxlength="1000" spellcheck="false" placeholder="IT079IU = 3"></textarea></label>
+      <label class="chk"><input type="checkbox" id="sRatingConfirmed" required> Tôi xác nhận đây là đánh giá của chính tôi.</label>
       <div class="warnbox">
         <ul>
-          <li>Câu chấm điểm chọn mức 4–5; ô góp ý môn học ghi “Không”. Phiếu năm nhất: câu hỏi thông tin về bạn để trống – không tự bịa.</li>
+          <li>Chỉ dùng mức bạn đã chọn. Câu thông tin hoặc góp ý chưa có câu trả lời sẽ không được tự điền.</li>
           <li>Phiếu đã làm hoặc đợt đang đóng thì tự bỏ qua và ghi rõ trong kết quả.</li>
         </ul>
         <label class="chk"><input type="checkbox" id="sConsent" required> Tôi là chủ MSSV này và nhờ làm hộ các phiếu đã chọn.</label>

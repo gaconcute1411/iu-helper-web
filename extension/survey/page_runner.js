@@ -6,7 +6,6 @@
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const $ = (d, s) => Array.from(d.querySelectorAll(s));
-  const rand = (n) => Math.floor(Math.random() * n);
   const fire = (w, el, evs) => evs.forEach((n) => el.dispatchEvent(new w.Event(n, { bubbles: true })));
   const notify = (type, message) => window.postMessage({ source: 'HCMIU_EXT_EVT', type, message }, '*');
 
@@ -97,7 +96,7 @@
     return { panel, lanes, addLog };
   };
 
-  const runSurveyFill = (w, d, onlyMiss, forceAll) => {
+  const runSurveyFill = (w, d, onlyMiss, forceAll, rating, agreement) => {
     const J = w.jQuery;
     const Q = 'input[type="radio"]';
     const headers = $(d, 'tr, div, p, h1, h2, h3, h4').filter((e) => {
@@ -163,12 +162,12 @@
     const sliders = [...$(d, 'input[type="range"]'), ...(J ? $(d, '.ui-slider') : [])].filter(
       (e) => !isOptional(e, forceAll)
     );
-    sliders.forEach((e, i) => {
-      if (!onlyMiss || getSlider(e) < 1) setSlider(e, i < 2 ? i + 4 : 4 + rand(2));
+    let unmatched = 0;
+    sliders.forEach((el) => {
+      if (onlyMiss && getSlider(el) === rating) return;
+      setSlider(el, rating);
+      if (getSlider(el) !== rating) unmatched++;
     });
-    if (sliders.length > 1 && sliders.every((e) => getSlider(e) === getSlider(sliders[0]))) {
-      setSlider(sliders[0], getSlider(sliders[0]) === 5 ? 4 : 5);
-    }
 
     const groupMap = new Map();
     $(d, Q).forEach((el) => {
@@ -178,43 +177,30 @@
     });
 
     const groups = Array.from(groupMap.values()).filter((arr) => !isOptional(arr[0], forceAll));
-    groups.forEach((arr, i) => {
-      if (onlyMiss && arr.some((k) => k.checked)) return;
-      const fourFive = arr.filter((k) => k.value === '4' || k.value === '5');
-      let target = null;
-      if (fourFive.length) {
-        target = i < 2 ? fourFive[i % fourFive.length] : fourFive[rand(fourFive.length)];
-      } else if (arr.length >= 4) {
-        target = arr.slice(-2)[rand(2)];
-      } else if (arr.length === 2) {
-        target = arr.find((k) => {
-          const box = k.closest('label,div,li,td') || k.parentElement;
-          return /không|\bno\b/i.test((box ? box.innerText : '').trim());
-        });
+    groups.forEach((arr) => {
+      const labels = arr.map((el) => el.value.trim());
+      let idx = iuSurveyRatings.optionIndex(labels, rating, agreement);
+      if (idx < 0 && !labels.every((v) => /^\d+$/.test(v))) {
+        idx = iuSurveyRatings.optionIndex(arr.map((el) => [...(el.labels || [])].map((l) => l.textContent.trim()).join(' ')), rating, agreement);
       }
-      if (target) {
+      const target = arr[idx];
+      if (!target) { if (!arr.some((el) => el.checked)) unmatched++; return; }
+      if (!target.checked) {
         target.click();
-        target.checked = true;
-        fire(w, target, ['change']);
+        if (!target.checked) { target.checked = true; fire(w, target, ['change']); }
         if (J) J(target).trigger('change');
       }
+      if (!target.checked) unmatched++;
     });
 
+    // Không tự tạo ý kiến hoặc câu trả lời thông tin.
     const texts = $(d, 'textarea').filter(
       (e) => e.offsetParent !== null && !e.disabled && !e.readOnly && !isOptional(e, false)
     );
-    texts.forEach((e) => {
-      if (!onlyMiss || !e.value.trim()) {
-        e.value = 'Không';
-        fire(w, e, ['input', 'change', 'blur']);
-        if (J) J(e).val('Không').trigger('input').trigger('change').trigger('blur');
-      }
-    });
-
     const mSl = sliders.filter((e) => getSlider(e) < 1).length;
     const mRd = groups.filter((a) => !a.some((k) => k.checked)).length;
     const mTx = texts.filter((e) => !e.value.trim()).length;
-    return { sl: sliders.length, rd: groups.length, tx: texts.length, miss: mSl + mRd + mTx };
+    return { sl: sliders.length, rd: groups.length, tx: texts.length, miss: mSl + mRd + mTx + unmatched };
   };
 
   const findButton = (w, d, regex, exclude, fallbackSubmit) => {
@@ -235,10 +221,17 @@
     const cfgPar = cfg && cfg.par;
     const tasks = $(document, 'a')
       .filter((a) => /^go to survey$/i.test((a.innerText || '').trim()) && a.href && !a.href.startsWith('javascript:'))
-      .map((a) => ({
-        name: (a.closest('tr')?.cells?.[0]?.innerText || a.href).trim(),
-        url: a.href
-      }));
+      .map((a) => {
+        const cells = Array.from(a.closest('tr')?.cells || []);
+        const name = (cells[0]?.innerText || a.href).trim();
+        const codes = [...new Set(cells.flatMap((c) => (c.innerText || '').toUpperCase().match(/\b[A-Z]{2,8}\d{2,5}IU\b/g) || []))];
+        return { name, url: a.href, code: codes.length === 1 ? codes[0] : '' };
+      });
+    const { rating, agreement, byCourse } = cfg.surveyRatings;
+    if (Object.keys(byCourse).length && tasks.some((task) => !task.code)) {
+      running = false;
+      return notify('ERROR', 'Không xác định được mã môn để áp dụng mức đánh giá riêng; chưa điền phiếu.');
+    }
 
     if (!tasks.length) {
       running = false;
@@ -332,11 +325,12 @@
         w.confirm = () => true;
       } catch {}
 
-      let st = runSurveyFill(w, d, false, false);
+      const score = Object.hasOwn(byCourse, tk.code) ? byCourse[tk.code] : rating;
+      let st = runSurveyFill(w, d, false, false, score, agreement);
       for (let r = 1; r <= 3 && st.miss > 0; r++) {
         addLog('Thieu ' + st.miss + ' cau, kiem tra bu lan ' + r + '...');
         await sleep(400);
-        st = runSurveyFill(w, d, true, false);
+        st = runSurveyFill(w, d, true, false, score, agreement);
       }
 
       // qato tự kiểm tra (getCurrentSolutionObjectCourseEval): câu 1–17 bắt buộc, kể cả câu trợ giảng đầu tiên dù ghi "if any".
@@ -351,7 +345,7 @@
       };
       if (pageCheck() === 'unanswerRadianQuestion') {
         addLog('qato con cau bat buoc (vd tro giang) → dien not truoc khi nop');
-        st = runSurveyFill(w, d, true, true);
+        st = runSurveyFill(w, d, true, true, score, agreement);
         await sleep(300);
       }
       addLog('Kiem tra: ' + st.sl + ' truot, ' + st.rd + ' chon, ' + st.tx + ' o chu, thieu ' + st.miss + (pageCheck() ? ' · qato: ' + pageCheck() : ''));
@@ -415,7 +409,8 @@
 
         if (!navigated && lastAlert) {
           addLog('Bi chan boi Alert, quet bu tat ca cau con trong...');
-          runSurveyFill(w, d, true, true);
+          st = runSurveyFill(w, d, true, true, score, agreement);
+          if (st.miss) return fail('Còn câu chưa có lựa chọn phù hợp ở ' + tk.name);
           await sleep(400);
         }
       }
@@ -478,7 +473,7 @@
   // Phiếu = Knockout (biến toàn cục `form`): câu đánh giá bmatrix1 (radio 1–5, value "[, k]"), câu chọn bmatrix3, ô chọn nhiều
   // bcheckbox, ô chữ bparagraph. Nút Submit gọi Submit…Survey() → tự kiểm (getCurrentSolutionObject…) → confirm → AJAX đồng bộ
   // → alert cảm ơn → chuyển về /Surveys.
-  // Nguyên tắc: câu ĐÁNH GIÁ (thang điểm / đồng ý) điền 4–5 như phiếu môn học; câu THÔNG TIN về bản thân (kênh biết trường,
+  // Nguyên tắc: câu ĐÁNH GIÁ (thang điểm / đồng ý) dùng mức khách xác nhận; câu THÔNG TIN về bản thân (kênh biết trường,
   // hiểu ngành, khó khăn, thu nhập, …) KHÔNG tự bịa — chỉ điền theo câu trả lời bạn đặt sẵn (chạy 1 MSSV), còn lại để trống
   // nếu qato không bắt buộc, hoặc dừng lại tô đỏ để bạn tự chọn rồi bấm Tiếp tục.
   const KIND = {
@@ -506,12 +501,6 @@
     if (cols.length >= 3 && cols.every((c) => /^\d+$/.test(c))) return 'rate';
     if (cols.length >= 3 && cols.filter((c) => AGREE.test(c)).length >= 3) return 'likert';
     return 'fact';
-  };
-  const likertPick = (cols) => {
-    const i = cols.findIndex((c) => /agree|đồng ý/i.test(c) && !/dis|không|strong|hoàn toàn/i.test(c));
-    if (i >= 0) return i;
-    const j = cols.findIndex((c) => /satisf|hài lòng|good|tốt/i.test(c) && !/dis|không|very|rất|un/i.test(c));
-    return j >= 0 ? j : cols.length - 2;
   };
   // Câu trả lời đặt sẵn cho phiếu năm nhất (khớp theo nội dung lựa chọn, không theo thứ tự)
   const FY_RX = {
@@ -552,9 +541,9 @@
     const radios = $(d, 'input[type="radio"]'), boxes = $(d, 'input[type="checkbox"]');
     const byQ = new Map();
     radios.forEach((el) => { const q = qOf(w, el) || el.name || el.parentElement; byQ.set(q, [...(byQ.get(q) || []), el]); });
-    let rated = 0, liked = 0, preset = 0, n = 0;
+    let rated = 0, liked = 0, preset = 0, unsupported = 0;
     const factQs = [];
-    const pickVal = () => { n++; return n === 1 ? 5 : n === 2 ? 4 : 4 + rand(2); };
+    const { rating, agreement } = cfg.surveyRatings;
     byQ.forEach((els, q) => {
       const model = q && typeof q === 'object' && 'answer' in q ? q : null;
       const btype = model ? String(U(model.btype) || '') : '';
@@ -563,11 +552,11 @@
       const already = model ? String(U(model.answer) || '') !== '' : els.some((e) => e.checked);
       const k = radioKind(cols);
       if (k === 'fact') { factQs.push({ q: model, els, title: model ? qTitle(model) : '' }); return; }
-      if (already) return;
-      let idx;
-      if (k === 'rate') { const v = String(pickVal()); idx = cols.indexOf(v); if (idx < 0) idx = cols.length - 1 - rand(2); }
-      else idx = likertPick(cols);
-      const target = els.find((e) => (e.value.match(/,\s*(.*?)\]$/) || [0, e.value])[1].trim() === cols[idx]) || els[idx];
+      const idx = iuSurveyRatings.optionIndex(cols, rating, agreement);
+      if (idx < 0) { if (!already) unsupported++; return; }
+      const target = els.find((e) => (e.value.match(/,\s*(.*?)\]$/) || [0, e.value])[1].trim() === cols[idx]);
+      if (!target) { unsupported++; return; }
+      if (target.checked && already) return;
       if (target) { target.click(); if (!target.checked) { target.checked = true; fire(w, target, ['click', 'change']); } }
       if (model && String(U(model.answer) || '') === '' && target) { try { model.answer(target.value); } catch {} }
       if (k === 'rate') rated++; else liked++;
@@ -590,7 +579,7 @@
       const rx = FY_RX[keys[0]]; const el = rx && f.els.find((e) => rx.test(e.value) || rx.test((e.parentElement && e.parentElement.textContent) || ''));
       if (el) { el.click(); preset++; }
     });
-    log('Điền: ' + rated + ' câu đánh giá (4–5)' + (liked ? ', ' + liked + ' câu đồng ý' : '') + (preset ? ', ' + preset + ' lựa chọn đặt sẵn' : '') + (factQs.length ? ', ' + factQs.length + ' câu thông tin để bạn chọn' : ''));
+    log('Điền: ' + rated + ' câu theo mức đánh giá đã chọn' + (liked ? ', ' + liked + ' câu đồng ý' : '') + (preset ? ', ' + preset + ' lựa chọn đặt sẵn' : '') + (factQs.length ? ', ' + factQs.length + ' câu thông tin để bạn chọn' : ''));
     // Câu còn thiếu mà qato bắt buộc (theo đúng luật tu-Form.js: mọi bmatrix1, bmatrix3 trừ "special learning needs")
     const miss = [];
     if (qs) qs.forEach((q) => {
@@ -600,7 +589,7 @@
       miss.push(q);
     });
     else byQ.forEach((els, q) => { if (!els.some((e) => e.checked)) miss.push(q); });
-    return { miss, rated, liked, preset, facts: factQs.length, total: qs ? qs.length : byQ.size };
+    return { miss, rated, liked, preset, unsupported, facts: factQs.length, total: qs ? qs.length : byQ.size };
   };
   const pageCheckFor = (w, kind) => {
     try {
@@ -664,6 +653,7 @@
     let st = fillSingle(w, d, kind, cfg, ui.log);
     await sleep(500);
     if (st.miss.length) { st = fillSingle(w, d, kind, cfg, () => {}); }
+    if (st.unsupported) { running = false; return notify('ERROR', 'Có câu đánh giá không khớp thang 1–5 hoặc mức đồng ý đã chọn; chưa nộp phiếu.'); }
     // Câu bắt buộc là câu thông tin → chờ bạn chọn
     while (st.miss.length && !stopFlag) {
       highlightMiss(w, d, st.miss);
@@ -675,6 +665,7 @@
       b.style.display = 'none';
       if (ans === 'skip') return skip('user', 'bạn chọn bỏ qua phiếu ' + K.label);
       st = fillSingle(w, d, kind, cfg, () => {});
+      if (st.unsupported) { running = false; return notify('ERROR', 'Không đối chiếu được mức đánh giá; chưa nộp phiếu.'); }
     }
     if (stopFlag) { running = false; return; }
     const chk = pageCheckFor(w, kind);
@@ -707,6 +698,9 @@
 
   const start = async (cfg) => {
     if (running) return;
+    try { cfg = { ...cfg, surveyRatings: iuSurveyRatings.validate(cfg.surveyRatings) }; }
+    catch (err) { return notify('ERROR', err.message); }
+    if (cfg.queue?.length) return notify('ERROR', 'Mỗi lần chỉ dùng đánh giá của một MSSV.');
     running = true;
     stopFlag = false;
 
