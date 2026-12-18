@@ -1,0 +1,23 @@
+/* IU Helper 3.2 – màu nền dải chân theo mùa (khớp cảnh vẽ trong fx/fx.js; dùng làm nền dự phòng và nền hộp chọn thú). */
+body {--shore:#dceefd;--water:#9cd7ec;--hill:#9cbad6;--season-note:#245883}
+body.dark {--shore:#132c49;--water:#20537c;--hill:#2e5276;--season-note:#bbe7ff}
+body[data-season="christmas"]:not(.dark){--shore:#e4eefa;--hill:#c6d8ec;--water:#b7d0ea}
+body[data-season="winter"]:not(.dark){--shore:#e5ecf4;--hill:#b4c5d8;--water:#a9bfd6}
+body[data-season="tet"]:not(.dark){--shore:#ffeddc;--hill:#f6b689;--water:#ebc891}
+body[data-season="newyear"]:not(.dark){--shore:#efe4ff;--hill:#9488c8;--water:#c7b6ec}
+body[data-season="moon"]:not(.dark){--shore:#ece6ff;--hill:#b9abe3;--water:#a8c2ea}
+body[data-season="halloween"]:not(.dark){--shore:#f3e9fb;--hill:#c9b6e0;--water:#e8c3a8}
+body[data-season="spring"]:not(.dark){--shore:#e3f4e6;--hill:#93d1a0;--water:#9be1e7}
+body[data-season="summer"]:not(.dark){--shore:#d7f1fb;--hill:#8fc7d7;--water:#75cbe7}
+body[data-season="autumn"]:not(.dark){--shore:#fbf0de;--hill:#d8b482;--water:#b2d6dd}
+body.dark[data-season="christmas"]{--shore:#13263f;--hill:#2a4566;--water:#267383}
+body.dark[data-season="winter"]{--shore:#151f33;--hill:#2b3d58;--water:#24354e}
+body.dark:is([data-season="tet"],[data-season="newyear"]){--shore:#391f37;--hill:#774154;--water:#906071}
+body.dark[data-season="newyear"]{--shore:#161a3e;--hill:#252d63;--water:#141a3d}
+body.dark:is([data-season="halloween"],[data-season="moon"]){--shore:#241e46;--hill:#443c85;--water:#414b97}
+body.dark[data-season="spring"]{--shore:#16283a;--hill:#2f5a44;--water:#24405a}
+body.dark[data-season="summer"]{--shore:#11294a;--hill:#1f4d78;--water:#173f66}
+body.dark[data-season="autumn"]{--shore:#221f33;--hill:#3b3240;--water:#24324a}
+.iu-about{font-size:13px;line-height:1.6}
+.iu-about h2{color:var(--accent)}
+.iu-about .muted{background:var(--bg);padding:10px 12px;border-radius:10px}
